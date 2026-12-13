@@ -1,3 +1,6 @@
+import { shuffle } from './js/core/random.mjs';
+import { buildFlashcardPool } from './js/core/times-tables.mjs';
+
 (function(){
   'use strict';
   const $  = s => document.querySelector(s);
@@ -39,28 +42,11 @@
   // State
   const state = { pool:[], idx:0, showAns:false };
 
-  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
-
   function buildPool(){
     const selected = $$('#tables input:checked').map(x=>Number(x.value));
     const op = (document.querySelector('input[name="op"]:checked')||{value:'mix'}).value;
     const order = (document.querySelector('input[name="order"]:checked')||{value:'sequential'}).value;
-    const pool=[];
-    for(const t of selected){
-      for(let i=1;i<=12;i++){
-        if (op==='mul' || op==='mix'){
-          pool.push({kind:'mul',a:t,b:i,ans:t*i,front:`${t} × ${i} = ?`,back:`${t} × ${i} = ${t*i}`});
-        }
-        if (op==='div' || op==='mix'){
-          const prod=t*i;
-          pool.push({kind:'div',a:prod,b:t,ans:i,front:`${prod} ÷ ${t} = ?`,back:`${prod} ÷ ${t} = ${i}`});
-          // Alternate form (uncomment if you want to double the div variety):
-          // pool.push({kind:'div',a:prod,b:i,ans:t,front:`${prod} ÷ ${i} = ?`,back:`${prod} ÷ ${i} = ${t}`});
-        }
-      }
-    }
-    if (order==='random') shuffle(pool);
-    return pool;
+    return buildFlashcardPool(selected, op, order);
   }
 
   function render(){

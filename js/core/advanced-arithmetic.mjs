@@ -1,3 +1,5 @@
+import { shuffle as shuffleItems } from './random.mjs';
+
 // Arithmetic generation is independent of the browser and assessment state.
 // Inject a random source for reproducible tests; production uses Math.random.
 const MCQ_CHOICES = 5;
@@ -5,13 +7,7 @@ const MCQ_CHOICES = 5;
 export function createArithmeticGenerator(random = Math.random) {
   const randInt = (min, max) => Math.floor(random()*(max-min+1))+min;
 
-  const shuffle = arr => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(random()*(i+1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  };
+  const shuffle = arr => shuffleItems(arr, random);
 
   function makeDivisionPair(){
     const a = randInt(2, 12);

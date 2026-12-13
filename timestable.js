@@ -1,3 +1,6 @@
+import { shuffle } from './js/core/random.mjs';
+import { buildPracticePool } from './js/core/times-tables.mjs';
+
 (function () {
   'use strict';
   const $  = s => document.querySelector(s);
@@ -65,7 +68,6 @@
   const gEl  = $(`input[name="goal"][value="${state.goal}"]`); if (gEl) gEl.checked = true;
 
   // ===== Helpers =====
-  function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } }
   const keyBest = () => 'etq_tt_'+[state.op,state.mode,state.order,state.selected.slice().sort((a,b)=>a-b).join('-'),state.goal].join('_');
   function showBest(){ const v = localStorage.getItem(keyBest()); const el = $('#best'); if (el) el.textContent = v ? v + ' correct' : '–'; }
   function setBar(){ const bar = $('#bar'); if (!bar) return; bar.style.width = Math.min(100, (state.attempted/state.goal)*100)+'%'; }
@@ -87,54 +89,9 @@
   }
   function stopTimer(){ clearInterval(state.tick); }
 
-  // ===== Pool builder (×, ÷, or mixed) + per-question answer mode when mode==='mix'
+  // ===== Pool builder =====
   function buildPool(){
-  const pool = [];
-  const bases = state.selected.slice(); // keep chosen order
-
-  if (state.order === 'sequential') {
-    // Interleave: for b = 1..12, add every selected table at that b
-    for (let b = 1; b <= 12; b++) {
-      for (const a of bases) {
-        if (state.op === 'mul' || state.op === 'mix') {
-          pool.push(makeQ('mul', a, b, a*b, `${a} × ${b} = ?`));
-        }
-        if (state.op === 'div' || state.op === 'mix') {
-          const prod = a*b;
-          pool.push(makeQ('div', prod, a, b, `${prod} ÷ ${a} = ?`));
-          // If you also want the complementary division form, uncomment:
-          // pool.push(makeQ('div', prod, b, a, `${prod} ÷ ${b} = ?`));
-        }
-      }
-    }
-  } else {
-    // Your original behaviour, then shuffle
-    for (const a of bases) {
-      for (let b = 1; b <= 12; b++) {
-        if (state.op === 'mul' || state.op === 'mix') {
-          pool.push(makeQ('mul', a, b, a*b, `${a} × ${b} = ?`));
-        }
-        if (state.op === 'div' || state.op === 'mix') {
-          const prod = a*b;
-          pool.push(makeQ('div', prod, a, b, `${prod} ÷ ${a} = ?`));
-          // Optional complementary division:
-          // pool.push(makeQ('div', prod, b, a, `${prod} ÷ ${b} = ?`));
-        }
-      }
-    }
-    shuffle(pool);
-  }
-
-  return pool;
-}
-
-  // Create a question object with optional mixed answer mode assignment
-  function makeQ(kind, a, b, ans, text){
-    // If overall mode is 'mix', assign qMode randomly; else inherit the global mode
-    const qMode = (state.mode==='mix')
-      ? (Math.random() < 0.5 ? 'fill' : 'mcq')
-      : state.mode;
-    return { kind, a, b, ans, text, qMode };
+    return buildPracticePool(state.selected, state.op, state.mode, state.order);
   }
 
   // MCQ options tuned for integer answers
