@@ -1,44 +1,24 @@
-const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const path = require('node:path');
-const test = require('node:test');
-const vm = require('node:vm');
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import test from 'node:test';
+import vm from 'node:vm';
+import { createArithmeticGenerator } from '../js/core/advanced-arithmetic.mjs';
 
-const source = fs.readFileSync(
-  path.join(__dirname, '..', 'advanced-arithmetic.js'),
-  'utf8',
-);
-
-// Transitional adapter for the existing browser IIFE. Execute the actual
-// application script with minimal DOM stubs; expose its private math functions
-// only in the isolated test context. Replace with imports after modularisation.
-function loadArithmetic(random) {
-  const element = { addEventListener() {}, textContent: '' };
-  const math = Object.create(Math);
-  math.random = random;
-  const context = vm.createContext({
-    Math: math,
-    document: {
-      querySelector: () => element,
-      querySelectorAll: () => [],
-    },
-  });
-  const closing = source.lastIndexOf('})();');
-  assert.ok(closing >= 0, 'Expected the browser script IIFE');
-  assert.equal(source.slice(closing).trim(), '})();');
-  const exports = `
-    globalThis.arithmetic = {
-      makeExpression,
-      buildOptions,
-      generatePaper(n, mode) {
-        generatePaper(n, mode);
-        return questions;
-      },
-    };
+// A synchronous loop cannot be interrupted by an in-process test timeout.
+// Run explicit termination regressions in a child process with a hard deadline.
+function isolatedOptions(correct, randomSource) {
+  const moduleUrl = new URL('../js/core/advanced-arithmetic.mjs', import.meta.url);
+  const script = `
+    import { createArithmeticGenerator } from ${JSON.stringify(moduleUrl.href)};
+    const { buildOptions } = createArithmeticGenerator(${randomSource});
+    console.log(JSON.stringify(buildOptions(${correct})));
   `;
-  vm.runInContext(source.slice(0, closing) + exports + source.slice(closing),
-    context, { filename: 'advanced-arithmetic.js', timeout: 1000 });
-  return (code, timeout = 2000) => vm.runInContext(code, context, { timeout });
+  const result = spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+    encoding: 'utf8', timeout: 3000,
+  });
+  assert.ifError(result.error);
+  assert.equal(result.status, 0, result.stderr);
+  return JSON.parse(result.stdout);
 }
 
 function seededRandom(seed) {
@@ -69,34 +49,32 @@ function assertOptions(options, correct) {
 }
 
 test('10,000 seeded expressions have correct integer answers', () => {
-  const run = loadArithmetic(seededRandom(1234567));
-  const questions = run('Array.from({ length: 10000 }, () => arithmetic.makeExpression())');
+  const { makeExpression } = createArithmeticGenerator(seededRandom(1234567));
+  const questions = Array.from({ length: 10000 }, () => makeExpression());
   for (const question of questions) assertExpression(question);
 });
 
 test('minimum possible answer -15 has five unique options and terminates', () => {
-  const run = loadArithmetic(seededRandom(1234567));
-  assertOptions(run('arithmetic.buildOptions(-15)', 250), -15);
+  assertOptions(isolatedOptions(-15, 'Math.random'), -15);
 });
 
 test('distractor generation terminates even when random draws repeat', () => {
-  const run = loadArithmetic(() => 0);
-  assertOptions(run('arithmetic.buildOptions(1)', 250), 1);
+  assertOptions(isolatedOptions(1, '() => 0'), 1);
 });
 
 test('distractors satisfy invariants across nonnegative answers and typical negative answers', () => {
-  const run = loadArithmetic(seededRandom(42));
-  const results = run(`Array.from({ length: 4965 }, (_, i) => {
+  const { buildOptions } = createArithmeticGenerator(seededRandom(42));
+  const results = Array.from({ length: 4965 }, (_, i) => {
     const correct = i - 14;
-    return { correct, options: arithmetic.buildOptions(correct) };
-  })`);
+    return { correct, options: buildOptions(correct) };
+  });
   for (const { correct, options } of results) assertOptions(options, correct);
 });
 
 test('fill-in papers preserve supported question counts and unique expressions', () => {
-  const run = loadArithmetic(seededRandom(2026));
+  const { generatePaper } = createArithmeticGenerator(seededRandom(2026));
   for (const count of [10, 12, 15, 20]) {
-    const paper = run(`arithmetic.generatePaper(${count}, 'fill')`);
+    const paper = generatePaper(count, 'fill');
     assert.equal(paper.length, count);
     assert.equal(new Set(paper.map(q => q.expr)).size, count);
     for (const question of paper) {
@@ -107,9 +85,9 @@ test('fill-in papers preserve supported question counts and unique expressions',
 });
 
 test('multiple-choice papers preserve supported counts and valid options', () => {
-  const run = loadArithmetic(seededRandom(2026));
+  const { generatePaper } = createArithmeticGenerator(seededRandom(2026));
   for (const count of [10, 12, 15, 20]) {
-    const paper = run(`arithmetic.generatePaper(${count}, 'mcq')`);
+    const paper = generatePaper(count, 'mcq');
     assert.equal(paper.length, count);
     assert.equal(new Set(paper.map(q => q.expr)).size, count);
     for (const question of paper) {
@@ -117,4 +95,15 @@ test('multiple-choice papers preserve supported counts and valid options', () =>
       assertOptions(question.options, question.val);
     }
   }
+});
+
+
+test('seeded generators reproduce papers without sharing assessment state', () => {
+  const first = createArithmeticGenerator(seededRandom(2026));
+  const second = createArithmeticGenerator(seededRandom(2026));
+  const paper = first.generatePaper(12, 'mcq');
+  const snapshot = structuredClone(paper);
+  assert.deepEqual(paper, second.generatePaper(12, 'mcq'));
+  assert.notEqual(paper, first.generatePaper(20, 'fill'));
+  assert.deepEqual(paper, snapshot);
 });
