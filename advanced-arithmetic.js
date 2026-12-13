@@ -102,37 +102,32 @@
     return { expr: expr.replace(/\*/g,'×').replace(/\//g,'÷'), val };
   }
 
-  // Build 4 distractors + 1 correct; include near-miss/ops traps
+  // Build four distinct distractors and shuffle them with the correct answer.
   function buildOptions(correct){
     const set = new Set([correct]);
     const offsets = [1,2,3,4,5,6,7,8,9,10,12,15,20,25];
+    // Keep options nonnegative for nonnegative answers, but allow plausible
+    // negative distractors when an expression has a negative result.
+    const candidate = offset => correct < 0 ? correct + offset : Math.max(0, correct + offset);
+    const randomSign = () => Math.random() < 0.5 ? -1 : 1;
 
-    // one near miss
-    set.add(Math.max(0, correct + (Math.random()<0.5?-1:1)*randInt(1,3)));
-    // one bigger jump
-    set.add(Math.max(0, correct + (Math.random()<0.5?-1:1)*randInt(4,10)));
-    // factor-ish or multiple-ish
+    set.add(candidate(randomSign() * randInt(1,3)));
+    set.add(candidate(randomSign() * randInt(4,10)));
     if (correct > 0){
-      const k = [2,3,4][randInt(0,2)];
-      set.add(correct * k);
-    }
-    // random offset fillers
-    while (set.size < MCQ_CHOICES){
-      const off  = offsets[randInt(0, offsets.length-1)] * (Math.random()<0.5?-1:1);
-      const cand = Math.max(0, correct + off);
-      set.add(cand);
+      set.add(correct * [2,3,4][randInt(0,2)]);
     }
 
-    // ensure exactly MCQ_CHOICES
-    const arr = [...set];
-    // keep the correct, trim extras if overshot
-    if (arr.length > MCQ_CHOICES){
-      const idx = arr.indexOf(correct);
-      arr.splice(idx,1); // remove correct
-      while (arr.length > (MCQ_CHOICES - 1)) arr.pop();
-      arr.push(correct);
+    // Sample a finite set without replacement. Positive offsets guarantee
+    // enough distinct candidates for every generated integer answer.
+    const candidates = [...new Set(offsets.flatMap(offset => [
+      candidate(-offset), candidate(offset)
+    ]))].filter(value => !set.has(value));
+    shuffle(candidates);
+    for (const value of candidates){
+      if (set.size === MCQ_CHOICES) break;
+      set.add(value);
     }
-    return shuffle(arr);
+    return shuffle([...set]);
   }
 
   function generatePaper(n, mode){
