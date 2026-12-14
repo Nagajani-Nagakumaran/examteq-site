@@ -1,6 +1,7 @@
-const origin = 'https://examteq.com';
-const loginUrl = `${origin}/login.html`;
-const memberUrl = `${origin}/members.html`;
+import { SITE_ORIGIN } from './site-config.mjs';
+
+const loginUrl = `${SITE_ORIGIN}/login.html`;
+const memberUrl = `${SITE_ORIGIN}/members.html`;
 
 export function createAuthService(auth) {
   // Never render raw provider errors or log credentials/tokens.

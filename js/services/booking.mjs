@@ -1,15 +1,13 @@
-const endpoint = 'https://iieibaeihyeowbdtlcyo.supabase.co/functions/v1/submit-booking';
+import { isProductionOrigin, SUPABASE_URL } from './site-config.mjs';
+
+export { isProductionOrigin };
+const endpoint = `${SUPABASE_URL}/functions/v1/submit-booking`;
 const types = new Set(['teaching', 'paper_class', 'waiting_list']);
 const days = new Set(['Saturday', 'Monday', 'Wednesday', 'Friday']);
 const years = new Set(['Year 3', 'Year 4', 'Year 5', 'Year 6']);
 const subjects = new Set(['English', 'Maths']);
 const teachingTimes = new Set(['5:00–6:00pm', '6:00–7:00pm']);
 const clean = value => typeof value === 'string' ? value.trim() : '';
-
-// A development safeguard, not a substitute for server-side authorisation.
-export function isProductionOrigin(origin) {
-  return origin === 'https://examteq.com' || origin === 'https://www.examteq.com';
-}
 
 export function bookingPayload(type, data) {
   if (!types.has(type)) throw new Error('Invalid booking type.');

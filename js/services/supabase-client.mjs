@@ -1,13 +1,13 @@
-// The anonymous key is public client configuration, never a service-role secret.
-// Keep development and preview deployments disconnected from production Auth.
-const SUPABASE_URL = "https://kblzukxjorgdebwrwgzb.supabase.co";
-const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtibHp1a3hqb3JnZGVid3J3Z3piIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg0NDk0NzEsImV4cCI6MjA3NDAyNTQ3MX0.wZGDtJCIzSEJREkqeIkoAvCN81XeMFOmEJ3LrJaaLi8";
-const productionOrigins = new Set(['https://examteq.com', 'https://www.examteq.com']);
+import { isProductionOrigin, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './site-config.mjs';
 
-export async function loadAuthClient(origin = location.origin) {
-  if (!productionOrigins.has(origin)) {
+// Load the browser SDK only on the production website. The loader is injectable
+// so tests can verify the project configuration without network requests.
+const loadSdk = () => import('https://esm.sh/@supabase/supabase-js@2');
+
+export async function loadAuthClient(origin = location.origin, importSdk = loadSdk) {
+  if (!isProductionOrigin(origin)) {
     throw new Error('Authentication is disabled outside the production site.');
   }
-  const { createClient } = await import('https://esm.sh/@supabase/supabase-js@2');
-  return createClient(SUPABASE_URL, SUPABASE_ANON_KEY).auth;
+  const { createClient } = await importSdk();
+  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY).auth;
 }

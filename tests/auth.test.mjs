@@ -22,9 +22,30 @@ function dom() {
 const event = { preventDefault() {} };
 
 test('local and preview origins cannot initialise production Supabase Auth', async () => {
-  for (const origin of ['http://localhost:8000', 'http://127.0.0.1:8000', 'https://preview.example.invalid', 'https://examteq.com.example.invalid']) {
-    await assert.rejects(loadAuthClient(origin), /disabled outside/);
+  for (const origin of ['http://localhost:8000', 'http://127.0.0.1:8000', 'https://preview.example.invalid', 'https://examteq.com.example.invalid', 'http://examteq.com', 'null']) {
+    await assert.rejects(loadAuthClient(origin, () => assert.fail('SDK must not load')), /disabled outside/);
   }
+});
+
+test('both production origins initialise Auth with the replacement project and public key', async () => {
+  const auth = {};
+  let calls = 0;
+  const sdk = async () => ({ createClient(url, key) {
+    calls++;
+    assert.equal(url, 'https://iieibaeihyeowbdtlcyo.supabase.co');
+    assert.equal(key, 'sb_publishable_uWEOO9vCKA-NHuyLXyPXTQ_b_UHMfXv');
+    return { auth };
+  } });
+  for (const origin of ['https://examteq.com', 'https://www.examteq.com']) {
+    assert.equal(await loadAuthClient(origin, sdk), auth);
+  }
+  assert.equal(calls, 2);
+});
+
+test('SDK loading failures propagate to the account-page availability handler', async () => {
+  await assert.rejects(loadAuthClient('https://examteq.com', async () => {
+    throw new Error('SDK unavailable');
+  }), /SDK unavailable/);
 });
 
 test('login distinguishes verified, unverified and failed accounts without leaking provider errors', async () => {

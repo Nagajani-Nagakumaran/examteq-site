@@ -1,3 +1,4 @@
+import { isProductionOrigin } from '../services/site-config.mjs';
 import { loadAuthClient } from '../services/supabase-client.mjs';
 import { createAuthService } from '../services/auth.mjs';
 import { setupAccountPage, setupMemberPage } from './auth-ui.mjs';
@@ -9,7 +10,7 @@ try {
   if (page === 'members') setupMemberPage(document, service, navigate);
   else setupAccountPage(document, service, navigate, page);
 } catch {
-  const message = location.hostname === 'examteq.com' || location.hostname === 'www.examteq.com'
+  const message = isProductionOrigin(location.origin)
     ? 'Authentication is unavailable. Please refresh or try again later.'
     : 'Authentication is disabled in local and preview environments to protect production accounts.';
   const status = document.getElementById(page === 'members' ? 'gateMessage' : 'authStatus');
