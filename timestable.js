@@ -1,4 +1,6 @@
 import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-tables.mjs';
+import { elapsedSeconds, scorePercentage, certificateEligible } from './js/core/assessment.mjs';
+import { readStorage, writeStorage, parsePracticeSettings, parsePersonalBest } from './js/core/practice-settings.mjs';
 
 (function () {
   'use strict';
@@ -46,18 +48,11 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
     questions:[],            // each { kind:'mul'|'div', a,b,ans,text, qMode:'fill'|'mcq' }
     idx:0, current:null,
     correct:0, attempted:0, streak:0,
-    t0:0, tick:null, finished:false, autoNext:null
+    t0:0, tick:null, finished:false, autoNext:null, answered:false
   };
 
   // ===== Restore =====
-  try {
-    const saved = JSON.parse(localStorage.getItem(LS_SETTINGS) || '{}');
-    if (saved && Array.isArray(saved.selected)) state.selected = saved.selected;
-    if (saved.op)    state.op    = saved.op;
-    if (saved.mode)  state.mode  = saved.mode;
-    if (saved.order) state.order = saved.order;
-    if (saved.goal)  state.goal  = saved.goal;
-  } catch {}
+  Object.assign(state, parsePracticeSettings(readStorage(LS_SETTINGS)));
 
   // Reflect restore
   $$('#tables input').forEach(x => { x.checked = state.selected.includes(Number(x.value)); });
@@ -68,15 +63,15 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
 
   // ===== Helpers =====
   const keyBest = () => 'etq_tt_'+[state.op,state.mode,state.order,state.selected.slice().sort((a,b)=>a-b).join('-'),state.goal].join('_');
-  function showBest(){ const v = localStorage.getItem(keyBest()); const el = $('#best'); if (el) el.textContent = v ? v + ' correct' : '–'; }
+  function showBest(){ const v = parsePersonalBest(readStorage(keyBest())); const el = $('#best'); if (el) el.textContent = v ? v + ' correct' : '–'; }
   function setBar(){ const bar = $('#bar'); if (!bar) return; bar.style.width = Math.min(100, (state.attempted/state.goal)*100)+'%'; }
   function stats(){ const sc=$('#sc'),sa=$('#sa'),ss=$('#ss'); if(sc)sc.textContent=state.correct; if(sa)sa.textContent=state.attempted; if(ss)ss.textContent=state.streak; setBar(); }
   function flashMsg(msg, cls){ const f=$('#msg'); if(!f)return; f.textContent=msg; f.className='feedback '+(cls||''); }
   function saveSettings(){
-    try{ localStorage.setItem(LS_SETTINGS, JSON.stringify({
+    writeStorage(LS_SETTINGS, JSON.stringify({
       selected:[...new Set(state.selected)].sort((a,b)=>a-b),
       op:state.op, mode:state.mode, order:state.order, goal:state.goal
-    })); }catch{}
+    }));
   }
 
   // ===== Timer =====
@@ -84,9 +79,9 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
     state.t0 = Date.now();
     const tm = $('#tm'); if (tm) tm.textContent = '0';
     clearInterval(state.tick);
-    state.tick = setInterval(()=>{ const secs = Math.floor((Date.now()-state.t0)/1000); const tm2=$('#tm'); if (tm2) tm2.textContent=String(secs); }, 250);
+    state.tick = setInterval(()=>{ const secs = elapsedSeconds(state.t0, Date.now()); const tm2=$('#tm'); if (tm2) tm2.textContent=String(secs); }, 250);
   }
-  function stopTimer(){ clearInterval(state.tick); }
+  function stopTimer(){ clearInterval(state.tick); state.tick = null; }
 
   // ===== Pool builder =====
   function buildPool(){
@@ -109,7 +104,12 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
         const d = document.createElement('div');
         d.className='choice'; d.textContent=String(v); d.tabIndex=0; d.setAttribute('role','button');
         d.addEventListener('click',()=>selectChoice(d));
-        d.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); selectChoice(d); }});
+        d.addEventListener('keydown',e=>{
+          if(e.key==='Enter'||e.key===' '){
+            e.preventDefault(); selectChoice(d);
+            if(e.key==='Enter') submit();
+          }
+        });
         grid.append(d);
       }
       c.append(grid);
@@ -124,6 +124,7 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
   }
 
   function selectChoice(el){
+    if (state.answered || state.finished || !state.current) return;
     $$('.choice').forEach(x => x.classList.remove('selected','good','bad'));
     el.classList.add('selected');
   }
@@ -131,11 +132,12 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
   function nextQ(){
     if (state.attempted >= state.goal || state.idx >= state.questions.length) { finish(); return; }
     state.current = state.questions[state.idx++];
+    state.answered = false;
     renderQ();
   }
 
   function submit(){
-    if (!state.current || state.finished) return;
+    if (!state.current || state.finished || state.answered) return;
 
     const qMode = state.current.qMode || state.mode;
     let ok = false;
@@ -151,6 +153,8 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
       ok = Number(v) === state.current.ans;
     }
 
+    state.answered = true;
+    const input = $('#ans'); if (input) input.disabled = true;
     state.attempted++;
     if (ok){ state.correct++; state.streak++; flashMsg('Nice! ✅','ok'); }
     else { state.streak = 0; flashMsg(state.current.text.replace('?', String(state.current.ans)),'no'); }
@@ -158,11 +162,17 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
 
     const sb = $('#submit'); if (sb) sb.disabled = true;
     clearTimeout(state.autoNext);
+    if (state.attempted === state.goal) {
+      stopTimer();
+      const tm = $('#tm'); if (tm) tm.textContent = String(elapsedSeconds(state.t0, Date.now()));
+    }
     state.autoNext = setTimeout(()=>{ if(!state.finished) nextQ(); }, AUTO_NEXT_DELAY_MS);
   }
 
   function start(){
-    state.selected = $$('#tables input:checked').map(x => Number(x.value));
+    const selected = $$('#tables input:checked').map(x => Number(x.value));
+    if (selected.length === 0) { flashMsg('Select at least one table (e.g. 2×, 5×).','hint'); return; }
+    state.selected = selected;
     const op  = document.querySelector('input[name="op"]:checked');
     const m   = document.querySelector('input[name="mode"]:checked');
     const o   = document.querySelector('input[name="order"]:checked');
@@ -172,22 +182,22 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
     if (o)  state.order = o.value;
     if (g)  state.goal = Number(g.value);
 
-    if (state.selected.length === 0) { flashMsg('Select at least one table (e.g. 2×, 5×).','hint'); return; }
     saveSettings();
 
     clearTimeout(state.autoNext); stopTimer();
-    state.questions = buildPool(); state.idx=0; state.correct=0; state.attempted=0; state.streak=0; state.finished=false;
-    stats(); setBar(); showBest();
+    state.questions = buildPool(); state.idx=0; state.correct=0; state.attempted=0; state.streak=0; state.finished=false; state.current=null; state.answered=false;
+    stats(); setBar(); showBest(); flashMsg('', '');
 
     const pr = $('#print'); if (pr){ pr.disabled = true; pr.style.display='none'; }
     startTimer(); nextQ();
   }
 
   function finish(){
-    state.finished = true; stopTimer(); clearTimeout(state.autoNext);
+    if (state.finished) return;
+    state.finished = true; state.current = null; stopTimer(); clearTimeout(state.autoNext);
     const sb = $('#submit'); if (sb) sb.disabled = true;
 
-    const pct = state.attempted ? Math.round((state.correct/state.attempted)*100) : 0;
+    const pct = scorePercentage(state.correct, state.attempted);
     const tmEl = $('#tm'); const tmText = tmEl ? tmEl.textContent : '0';
     const card = $('#card');
     if (card) {
@@ -198,12 +208,12 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
            <div>Total time: <b>${tmText}s</b></div>
          </div>`;
     }
-    const k = keyBest(); const prev = Number(localStorage.getItem(k) || '0');
-    if (state.correct > prev) localStorage.setItem(k, String(state.correct));
+    const k = keyBest(); const prev = parsePersonalBest(readStorage(k));
+    if (state.attempted === state.goal && state.correct > prev) writeStorage(k, String(state.correct));
     showBest();
 
     const pr = $('#print'); if (pr) pr.textContent = 'Download certificate';
-    if (pct >= MIN_PCT_FOR_CERT) {
+    if (certificateEligible(state.correct, state.attempted, state.goal, MIN_PCT_FOR_CERT)) {
       if (pr){ pr.disabled = false; pr.style.display = ''; }
       flashMsg(`🏅 Awesome! You scored ${pct}%. Click “Download certificate”.`, 'ok');
     } else {
@@ -271,9 +281,9 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
 </main></div></body></html>`;
   }
   function downloadCert(){
-    if (state.finished !== true) return;
+    if (!state.finished || !certificateEligible(state.correct, state.attempted, state.goal, MIN_PCT_FOR_CERT)) return;
     const nm   = ($('#student') && $('#student').value) ? $('#student').value.trim() : 'Super Star';
-    const pct  = state.attempted ? Math.round((state.correct/state.attempted)*100) : 0;
+    const pct  = scorePercentage(state.correct, state.attempted);
     const list = `${state.op==='mul'?'Multiplication':state.op==='div'?'Division':'Mixed'} • ${state.selected.slice().sort((a,b)=>a-b).join('×, ')}×`;
     const secs = Number(($('#tm') && $('#tm').textContent) ? $('#tm').textContent : '0');
     const statsText = `Awarded for scoring <strong>${state.correct}/${state.attempted} (${pct}%)</strong> in ${secs} second${secs===1?'':'s'}.`;
@@ -301,7 +311,9 @@ import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-ta
   if (printBtn)  printBtn.addEventListener('click', downloadCert);
 
   document.addEventListener('keydown', e=>{
-    if (e.key === 'Enter' && (!submitBtn || !submitBtn.disabled)) submit();
+    if (e.key === 'Enter' && e.target === $('#ans') && !submitBtn?.disabled) {
+      e.preventDefault(); submit();
+    }
   });
 
   // Default selection if nothing restored

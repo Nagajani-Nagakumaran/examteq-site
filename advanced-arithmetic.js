@@ -1,4 +1,5 @@
 import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
+import { remainingSeconds, scorePercentage, certificateEligible } from './js/core/assessment.mjs';
 
 (() => {
   const $  = s => document.querySelector(s);
@@ -41,7 +42,10 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
 
   // State
   let questions = []; // [{expr, val, options?: number[]}]
-  let remaining = 0;
+  let deadline = 0;
+  let activeMode = null;
+  let activeName = null;
+  let canDownload = false;
   let timerId   = null;
   let finished  = false;
 
@@ -85,28 +89,24 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
     });
   }
 
+  function setControlsLocked(locked){
+    [nameEl, modeEl, qCountEl, minsEl, startBtn].forEach(el => { el.disabled = locked; });
+  }
+
   function startTimer(mins){
     stopTimer();
-    remaining = Math.max(1, Number(mins)) * 60;
-    tick();
+    deadline = Date.now() + mins * 60_000;
     timerId = setInterval(tick, 1000);
+    tick();
   }
-  function stopTimer(){ if (timerId){ clearInterval(timerId); timerId = null; } }
+  function stopTimer(){ if (timerId !== null){ clearInterval(timerId); timerId = null; } }
 
   function tick(){
-    if (remaining < 0) remaining = 0;
+    const remaining = remainingSeconds(deadline, Date.now());
     const m = Math.floor(remaining/60);
     const s = remaining%60;
     timerEl.textContent = `⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    if (remaining === 0){
-      stopTimer();
-      if (!finished) {
-        finished = true;
-        mark(modeEl.value);
-      }
-    } else {
-      remaining -= 1;
-    }
+    if (remaining === 0) mark();
   }
 
   function collectUserAnswers(mode){
@@ -125,8 +125,13 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
     return vals;
   }
 
-  function mark(mode){
+  function mark(){
+    if (finished || !activeMode || questions.length === 0) return;
     finished = true;
+    stopTimer();
+    setControlsLocked(false);
+    submitBtn.disabled = true;
+    const mode = activeMode;
     const ua = collectUserAnswers(mode);
     let correct = 0;
 
@@ -153,17 +158,18 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
     });
 
     const total = questions.length;
-    const pct   = Math.round((correct / total) * 100);
+    const pct   = scorePercentage(correct, total);
     scoreLine.textContent  = `Score: ${correct} / ${total}  (${pct}%)`;
     detailLine.textContent = (mode === 'mcq')
       ? `Correct option (A–E) is shown under each question.`
       : `Correct integer answer is shown under each question.`;
 
     resultEl.classList.remove('hidden');
-    if (pct >= PASS_PCT) { certUnlock.classList.remove('hidden'); }
+    canDownload = certificateEligible(correct, total, total, PASS_PCT);
+    if (canDownload) { certUnlock.classList.remove('hidden'); }
     else                 { certUnlock.classList.add('hidden'); }
 
-    fillCertificate(nameEl.value || 'Student', pct, correct, total);
+    fillCertificate(activeName, pct, correct, total);
   }
 
   function fillCertificate(name, pct, correct, total){
@@ -175,12 +181,15 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
   }
 
   function showCertificate(){
+    if (!canDownload) return;
     certSection.classList.remove('hidden');
     certSection.scrollIntoView({ behavior:'smooth', block:'center' });
   }
   function closeCertificate(){ certSection.classList.add('hidden'); }
 
   async function downloadPng(){
+    if (!canDownload) return;
+    const filename = activeName.replace(/\s+/g,'_');
     const xml = new XMLSerializer().serializeToString(certSvg);
     const svgBlob = new Blob([xml], {type: 'image/svg+xml;charset=utf-8'});
     const url = URL.createObjectURL(svgBlob);
@@ -198,25 +207,32 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
     canvas.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `ExamTeq-Certificate-${(nameEl.value||'Student').replace(/\s+/g,'_')}.png`;
+      a.download = `ExamTeq-Certificate-${filename}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
     }, 'image/png');
   }
-  function printCertificate(){ window.print(); }
+  function printCertificate(){ if (canDownload) window.print(); }
 
   // ---------- Events ----------
   startBtn.addEventListener('click', () => {
     const n    = Number(qCountEl.value);
     const mins = Number(minsEl.value);
     const mode = modeEl.value; // 'mcq' | 'fill'
-    if (!Number.isFinite(n) || n <= 0) return;
+    if (activeMode && !finished) return;
+    if (![10, 12, 15, 20].includes(n) || ![5, 7, 10, 12].includes(mins) ||
+        !['mcq', 'fill'].includes(mode)) return;
 
     // reset UI
     resultEl.classList.add('hidden');
     certUnlock.classList.add('hidden');
     certSection.classList.add('hidden');
     finished = false;
+    canDownload = false;
+    activeMode = mode;
+    activeName = nameEl.value || 'Student';
+    submitBtn.disabled = false;
+    setControlsLocked(true);
 
     questions = generatePaper(n, mode);
     renderQuestions(mode);
@@ -225,9 +241,9 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
   });
 
   submitBtn.addEventListener('click', () => {
-    if (finished) return;
-    stopTimer();
-    mark(modeEl.value);
+    if (finished || !activeMode) return;
+    tick(); // refresh the displayed time, including delayed callbacks
+    mark();
   });
 
   restartBtn.addEventListener('click', () => {
@@ -239,6 +255,13 @@ import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
     qListEl.innerHTML = '';
     quizEl.classList.add('hidden');
     finished = false;
+    questions = [];
+    deadline = 0;
+    activeMode = null;
+    activeName = null;
+    canDownload = false;
+    submitBtn.disabled = true;
+    setControlsLocked(false);
   });
 
   showCertBtn.addEventListener('click', showCertificate);
