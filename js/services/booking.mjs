@@ -30,7 +30,7 @@ export function bookingPayload(type, data) {
 
 // Only a confirmed HTTP success is reported as received. Never retry automatically:
 // a timed-out request may already have reached the server.
-export async function sendBooking(payload, { origin, fetcher = globalThis.fetch, timeoutMs = 15000 } = {}) {
+export async function sendBooking(payload, { origin, fetcher = globalThis.fetch, timeoutMs = 20000 } = {}) {
   if (!isProductionOrigin(origin)) return 'disabled';
   if (typeof payload?.turnstile_token !== 'string' || !payload.turnstile_token.trim() || payload.turnstile_token.length > 2048) return 'verification_required';
   const controller = new AbortController();

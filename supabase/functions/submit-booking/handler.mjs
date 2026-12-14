@@ -59,8 +59,26 @@ export function bookingEmail(data) {
   };
 }
 
+// The recipient is user-supplied, so the acknowledgement must contain only fixed text.
+export function acknowledgementEmail(data) {
+  return {
+    from: 'ExamTeq Enquiries <no-reply@examteq.com>',
+    to: [data.email],
+    reply_to: 'info@examteq.com',
+    subject: 'Thank you for your ExamTeq enquiry',
+    text: [
+      'Dear Parent/Guardian,', '',
+      'Thank you for your interest in ExamTeq.', '',
+      'We have received your tuition enquiry and a member of our team will be in touch to discuss your child’s requirements and class availability.', '',
+      'Please note that submitting an enquiry does not confirm a place at ExamTeq.', '',
+      'We look forward to speaking with you.', '',
+      'Kind regards,', 'The ExamTeq Team', 'info@examteq.com',
+    ].join('\n'),
+  };
+}
+
 // All network calls are injectable; no real email is needed for regression tests.
-export function createBookingHandler({ turnstileSecret, resendKey, supabaseUrl, supabaseKey, fetcher = fetch } = {}) {
+export function createBookingHandler({ turnstileSecret, resendKey, supabaseUrl, supabaseKey, fetcher = fetch, warn = console.warn } = {}) {
   return async request => {
     const origin = request.headers.get('origin');
     const headers = { 'Cache-Control': 'no-store', 'Vary': 'Origin' };
@@ -107,6 +125,20 @@ export function createBookingHandler({ turnstileSecret, resendKey, supabaseUrl, 
       if (!email.ok) return reply(502, 'delivery_unconfirmed');
       const accepted = await email.json();
       if (typeof accepted.id !== 'string' || !accepted.id) return reply(502, 'delivery_unconfirmed');
+      // The administrator email has been accepted. A failed acknowledgement must
+      // never turn this into a failed enquiry or trigger another administrator email.
+      try {
+        const acknowledgement = await fetcher('https://api.resend.com/emails', {
+          method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${resendKey}` },
+          body: JSON.stringify(acknowledgementEmail(data)), signal: AbortSignal.timeout(4000),
+        });
+        if (!acknowledgement.ok) throw new Error('acknowledgement rejected');
+        const receipt = await acknowledgement.json();
+        if (typeof receipt?.id !== 'string' || !receipt.id) throw new Error('acknowledgement unconfirmed');
+      } catch {
+        // Do not log recipient addresses, enquiry content, keys or provider error bodies.
+        warn('Enquiry acknowledgement not confirmed.');
+      }
       // Accepted by the provider, not proof of inbox delivery.
       return reply(200, 'received');
     } catch { return reply(503, 'unavailable'); }
