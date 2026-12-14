@@ -149,7 +149,7 @@ export function setupMemberPage(document, service, navigate, defer = fn => setTi
   let revision = 0, currentEmail = '', loggingOut = false, sending = false;
   const hide = () => { gate.hidden = false; content.hidden = true; actions.hidden = true; $('userEmail').textContent = ''; currentEmail = ''; };
   async function guard(version) {
-    const result = await service.currentUser();
+    const result = await service.currentMember();
     if (version !== revision || loggingOut) return;
     if (result.status === 'signed-out') { navigate('/login.html'); return; }
     if (result.status === 'verified') {
@@ -160,6 +160,9 @@ export function setupMemberPage(document, service, navigate, defer = fn => setTi
       title.textContent = 'Email verification required';
       message.textContent = `Please click the confirmation link sent to ${currentEmail}.`;
       actions.hidden = false; resend.disabled = !currentEmail || sending;
+    } else if (result.status === 'not-approved') {
+      title.textContent = 'Membership approval required';
+      message.textContent = 'Your account is verified, but membership access has not been approved. Please contact info@examteq.com if you need help.';
     } else {
       title.textContent = 'Unable to verify your session';
       message.textContent = 'Please refresh the page or log in again.';
@@ -167,7 +170,7 @@ export function setupMemberPage(document, service, navigate, defer = fn => setTi
   }
   function scheduleGuard() {
     const version = ++revision; hide();
-    title.textContent = 'Loading your dashboard…'; message.textContent = 'Checking your session.';
+    title.textContent = 'Loading your dashboard…'; message.textContent = 'Checking your session and membership.';
     defer(() => guard(version));
   }
   service.subscribe((event) => {

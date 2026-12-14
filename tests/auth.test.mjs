@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createAuthService } from '../js/services/auth.mjs';
-import { loadAuthClient } from '../js/services/supabase-client.mjs';
+import { loadSiteClient } from '../js/services/supabase-client.mjs';
 import { setupAccountPage, setupMemberPage } from '../js/features/auth-ui.mjs';
 
-const verified = { email: 'test@example.invalid', email_confirmed_at: '2026-01-01' };
+const verified = { id: 'approved-user', email: 'test@example.invalid', email_confirmed_at: '2026-01-01' };
 const pending = { email: verified.email, email_confirmed_at: null };
 const success = data => ({ data, error: null });
 const failure = (code, name) => ({ data: null, error: { code, name, message: 'internal provider details' } });
@@ -23,27 +23,28 @@ const event = { preventDefault() {} };
 
 test('local and preview origins cannot initialise production Supabase Auth', async () => {
   for (const origin of ['http://localhost:8000', 'http://127.0.0.1:8000', 'https://preview.example.invalid', 'https://examteq.com.example.invalid', 'http://examteq.com', 'null']) {
-    await assert.rejects(loadAuthClient(origin, () => assert.fail('SDK must not load')), /disabled outside/);
+    await assert.rejects(loadSiteClient(origin, () => assert.fail('SDK must not load')), /disabled outside/);
   }
 });
 
 test('both production origins initialise Auth with the replacement project and public key', async () => {
   const auth = {};
+  const client = { auth };
   let calls = 0;
   const sdk = async () => ({ createClient(url, key) {
     calls++;
     assert.equal(url, 'https://iieibaeihyeowbdtlcyo.supabase.co');
     assert.equal(key, 'sb_publishable_uWEOO9vCKA-NHuyLXyPXTQ_b_UHMfXv');
-    return { auth };
+    return client;
   } });
   for (const origin of ['https://examteq.com', 'https://www.examteq.com']) {
-    assert.equal(await loadAuthClient(origin, sdk), auth);
+    assert.equal(await loadSiteClient(origin, sdk), client);
   }
   assert.equal(calls, 2);
 });
 
 test('SDK loading failures propagate to the account-page availability handler', async () => {
-  await assert.rejects(loadAuthClient('https://examteq.com', async () => {
+  await assert.rejects(loadSiteClient('https://examteq.com', async () => {
     throw new Error('SDK unavailable');
   }), /SDK unavailable/);
 });
@@ -78,7 +79,7 @@ test('registration, resend and recovery retain the production callback URLs', as
 test('server user lookup fails closed and distinguishes missing sessions from network errors', async () => {
   let result = success({ user: verified });
   const service = createAuthService({ getUser: async () => result });
-  assert.deepEqual(await service.currentUser(), { status: 'verified', email: verified.email });
+  assert.deepEqual(await service.currentUser(), { status: 'verified', email: verified.email, id: verified.id });
   result = success({ user: pending }); assert.equal((await service.currentUser()).status, 'unverified');
   result = failure(undefined, 'AuthSessionMissingError'); assert.equal((await service.currentUser()).status, 'signed-out');
   result = failure('network'); assert.deepEqual(await service.currentUser(), { status: 'error' });
@@ -217,7 +218,7 @@ test('dashboard renders user email only as text and hides content on verificatio
   const { get, document } = dom(); const routes = []; let callback;
   const email = '<img src=x onerror=alert(1)>@example.invalid';
   let result = { status: 'unverified', email };
-  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentUser: async () => result }, p => routes.push(p), fn => fn());
+  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentMember: async () => result }, p => routes.push(p), fn => fn());
   await tick(); assert.equal(get('content').hidden, true); assert.ok(get('gateMessage').textContent.includes(email));
   result = { status: 'verified', email }; callback('SIGNED_IN'); await tick();
   assert.equal(get('userEmail').textContent, email); assert.equal(get('content').hidden, false);
@@ -227,7 +228,54 @@ test('dashboard renders user email only as text and hides content on verificatio
 
 test('late user lookup cannot reveal dashboard after sign-out', async () => {
   const { get, document } = dom(); const routes = []; let callback, finish;
-  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentUser: () => new Promise(resolve => { finish = resolve; }) }, p => routes.push(p), fn => fn());
+  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentMember: () => new Promise(resolve => { finish = resolve; }) }, p => routes.push(p), fn => fn());
   callback('SIGNED_OUT'); finish({ status: 'verified', email: verified.email }); await tick();
   assert.equal(get('content').hidden, true); assert.deepEqual(routes, ['/login.html']);
+});
+
+test('verified authentication alone does not grant approved membership', async () => {
+  let approval = false;
+  const service = createAuthService({ getUser: async () => success({ user: verified }) }, async id => {
+    assert.equal(id, verified.id); return approval;
+  });
+  assert.deepEqual(await service.currentMember(), { status: 'not-approved' });
+  approval = true;
+  assert.deepEqual(await service.currentMember(), { status: 'verified', email: verified.email, id: verified.id });
+  approval = false;
+  assert.deepEqual(await service.currentMember(), { status: 'not-approved' });
+});
+
+test('membership checks fail closed for missing IDs, lookup errors and unverified sessions', async () => {
+  let user = pending;
+  let calls = 0;
+  const auth = { getUser: async () => success({ user }) };
+  const service = createAuthService(auth, async () => { calls++; throw Error('database unavailable'); });
+  assert.equal((await service.currentMember()).status, 'unverified');
+  user = null;
+  assert.equal((await service.currentMember()).status, 'signed-out');
+  user = { ...verified, id: undefined };
+  assert.equal((await service.currentMember()).status, 'error');
+  assert.equal(calls, 0);
+  user = verified;
+  assert.equal((await service.currentMember()).status, 'error');
+  assert.equal(calls, 1);
+  assert.equal((await createAuthService(auth).currentMember()).status, 'error');
+  assert.equal((await createAuthService(auth, async () => ({ approved: true })).currentMember()).status, 'error');
+});
+
+test('dashboard denies verified but unapproved accounts and hides access after revocation', async () => {
+  const { get, document } = dom(); let callback;
+  let result = { status: 'not-approved' };
+  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentMember: async () => result }, () => {}, fn => fn());
+  await tick();
+  assert.equal(get('content').hidden, true);
+  assert.equal(get('gateTitle').textContent, 'Membership approval required');
+  assert.equal(get('gateActions').hidden, true);
+  result = { status: 'verified', email: verified.email };
+  callback('SIGNED_IN'); await tick();
+  assert.equal(get('content').hidden, false);
+  result = { status: 'not-approved' };
+  callback('TOKEN_REFRESHED'); await tick();
+  assert.equal(get('content').hidden, true);
+  assert.equal(get('userEmail').textContent, '');
 });

@@ -3,7 +3,7 @@ import { SITE_ORIGIN } from './site-config.mjs';
 const loginUrl = `${SITE_ORIGIN}/login.html`;
 const memberUrl = `${SITE_ORIGIN}/members.html`;
 
-export function createAuthService(auth) {
+export function createAuthService(auth, lookupMembership) {
   // Never render raw provider errors or log credentials/tokens.
   async function call(method, ...args) {
     try {
@@ -13,6 +13,15 @@ export function createAuthService(auth) {
     } catch {
       return { ok: false };
     }
+  }
+  async function currentUser() {
+    const result = await call('getUser');
+    if (!result.ok) {
+      return { status: result.name === 'AuthSessionMissingError' || result.code === 'session_not_found' ? 'signed-out' : 'error' };
+    }
+    const user = result.data?.user;
+    if (!user) return { status: 'signed-out' };
+    return { status: user.email_confirmed_at ? 'verified' : 'unverified', email: user.email ?? '', id: user.id };
   }
   return {
     async login(email, password) {
@@ -34,14 +43,17 @@ export function createAuthService(auth) {
     async updatePassword(password) {
       return (await call('updateUser', { password })).ok;
     },
-    async currentUser() {
-      const result = await call('getUser');
-      if (!result.ok) {
-        return { status: result.name === 'AuthSessionMissingError' || result.code === 'session_not_found' ? 'signed-out' : 'error' };
-      }
-      const user = result.data?.user;
-      if (!user) return { status: 'signed-out' };
-      return { status: user.email_confirmed_at ? 'verified' : 'unverified', email: user.email ?? '' };
+    currentUser,
+    async currentMember() {
+      const user = await currentUser();
+      if (user.status !== 'verified') return user;
+      if (!user.id || typeof lookupMembership !== 'function') return { status: 'error' };
+      try {
+        const approved = await lookupMembership(user.id);
+        if (approved === true) return user;
+        if (approved === false) return { status: 'not-approved' };
+        return { status: 'error' };
+      } catch { return { status: 'error' }; }
     },
     async logout() { return (await call('signOut')).ok; },
     subscribe(callback) { return auth.onAuthStateChange(callback); },

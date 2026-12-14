@@ -4,10 +4,10 @@ import { isProductionOrigin, SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from './si
 // so tests can verify the project configuration without network requests.
 const loadSdk = () => import('https://esm.sh/@supabase/supabase-js@2');
 
-export async function loadAuthClient(origin = location.origin, importSdk = loadSdk) {
+export async function loadSiteClient(origin = location.origin, importSdk = loadSdk) {
   if (!isProductionOrigin(origin)) {
     throw new Error('Authentication is disabled outside the production site.');
   }
   const { createClient } = await importSdk();
-  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY).auth;
+  return createClient(SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY);
 }
