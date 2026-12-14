@@ -18,64 +18,10 @@
     .cta-row { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1rem; }
     .cta-button { background:#0b1e44; color:#fff; border:none; padding:.7rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; }
     .notice { background:#eef6ff; border:1px solid #d8e7ff; color:#0b1e44; border-radius:12px; padding:.8rem 1rem; }
+      [hidden] { display: none !important; }
   </style>
 
-  <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-    const SUPABASE_URL = "https://kblzukxjorgdebwrwgzb.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtibHp1a3hqb3JnZGVid3J3Z3piIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg0NDk0NzEsImV4cCI6MjA3NDAyNTQ3MX0.wZGDtJCIzSEJREkqeIkoAvCN81XeMFOmEJ3LrJaaLi8";
-
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    const gate      = document.getElementById("gate");
-    const content   = document.getElementById("content");
-    const userEmail = document.getElementById("userEmail");
-
-    async function guard() {
-      gate.style.display = "block";
-      content.style.display = "none";
-
-      const { data: { session } } = await supabase.auth.getSession();
-
-      if (!session) {
-        location.href = "/login.html";
-        return;
-      }
-
-      const user = session.user;
-      if (!user.email_confirmed_at) {
-        gate.innerHTML = `
-          <h2>Email verification required</h2>
-          <p class="muted">Please click the confirmation link we sent to <b>${user.email}</b>.</p>
-          <div class="cta-row">
-            <button id="resend" class="cta-button">Resend confirmation</button>
-            <button id="logoutBtn1" class="cta-button" style="background:#6b7280">Logout</button>
-          </div>
-        `;
-        document.getElementById("resend")?.addEventListener("click", async () => {
-          const { error } = await supabase.auth.resend({ type: "signup", email: user.email });
-          if (error) alert(error.message);
-          else alert("Confirmation email sent. Please check your inbox (and spam).");
-        });
-        document.getElementById("logoutBtn1")?.addEventListener("click", logout);
-        return;
-      }
-
-      userEmail.textContent = user.email ?? "";
-      gate.style.display = "none";
-      content.style.display = "block";
-    }
-
-    supabase.auth.onAuthStateChange(() => { guard(); });
-
-    window.logout = async () => {
-      await supabase.auth.signOut();
-      location.href = "/login.html";
-    };
-
-    window.addEventListener("DOMContentLoaded", guard);
-  </script>
+  <script type="module" src="/js/features/auth-page.mjs" data-auth-page="members"></script>
 </head>
 <body>
   <header>
@@ -88,17 +34,21 @@
         <li role="none"><a role="menuitem" class="nav-link" href="/index.html">Home</a></li>
         <li role="none"><a role="menuitem" class="nav-link" href="/book.html">Book</a></li>
         <li role="none"><a role="menuitem" class="nav-link" href="/resources.html">Resources</a></li>
-        <li role="none"><button role="menuitem" class="cta-button" onclick="logout()">Logout</button></li>
+        <li role="none"><button role="menuitem" class="cta-button" data-logout disabled>Logout</button></li>
       </ul>
     </nav>
   </header>
 
   <section id="gate" class="gate">
-    <h2>Loading your dashboard…</h2>
-    <p class="muted">One moment while we check your session.</p>
+    <h2 id="gateTitle">Loading your dashboard…</h2>
+    <p class="muted" id="gateMessage" role="status">One moment while we check your session.</p>
+    <div id="gateActions" hidden>
+      <button id="resendConfirmation" class="cta-button" type="button">Resend confirmation</button>
+      <button data-logout disabled class="cta-button" type="button">Logout</button>
+    </div>
   </section>
 
-  <main id="content" class="dashboard" style="display:none;">
+  <main id="content" class="dashboard" hidden>
     <h1>Welcome to your Member Dashboard</h1>
     <p class="muted">Signed in as <b id="userEmail"></b>.</p>
 
@@ -132,9 +82,11 @@
     </div>
 
     <div class="cta-row" style="margin-top:2rem;">
-      <button onclick="logout()" class="cta-button">Logout</button>
+      <button data-logout disabled class="cta-button">Logout</button>
     </div>
   </main>
+
+  <p id="memberStatus" class="container" role="status"></p>
 
   <footer class="container" style="padding:2rem 1rem;">
     <p class="muted">© ExamTeq</p>

@@ -10,61 +10,28 @@
     .form-section { max-width: 520px; margin: 0 auto; padding: 2rem 1rem; }
     .cta-button { background:#0b1e44; color:#fff; border:none; padding:.7rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; }
     .muted{opacity:.85}
+      [hidden] { display: none !important; }
   </style>
 
-  <script type="module">
-    import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-
-    const SUPABASE_URL = "https://kblzukxjorgdebwrwgzb.supabase.co";
-    const SUPABASE_ANON_KEY = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImtibHp1a3hqb3JnZGVid3J3Z3piIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NTg0NDk0NzEsImV4cCI6MjA3NDAyNTQ3MX0.wZGDtJCIzSEJREkqeIkoAvCN81XeMFOmEJ3LrJaaLi8";
-
-    const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
-
-    window.signUp = async (e) => {
-      e.preventDefault();
-      const email = document.getElementById("email").value.trim();
-      const password = document.getElementById("password").value;
-      const errorDiv = document.getElementById("error");
-      const okDiv = document.getElementById("ok");
-
-      errorDiv.textContent = "";
-      okDiv.textContent = "";
-
-      const { error } = await supabase.auth.signUp({
-        email,
-        password,
-        options: {
-          // After confirming, send them back to your site
-          emailRedirectTo: "https://examteq.com/members.html"
-        }
-      });
-
-      if (error) {
-        errorDiv.textContent = error.message;
-        return;
-      }
-
-      okDiv.textContent = "Check your inbox for a verification link from info@examteq.com.";
-      document.querySelector("button[type=submit]").disabled = true;
-    };
-  </script>
+  <script type="module" src="/js/features/auth-page.mjs" data-auth-page="signup"></script>
 </head>
 <body>
   <main class="form-section">
     <h1>Create an Account</h1>
     <p class="muted">Verify your email to access members-only topic tests.</p>
 
-    <form onsubmit="signUp(event)">
+    <p id="authStatus" role="status">Loading authentication…</p>
+    <form id="authForm">
       <label for="email">Email</label>
-      <input type="email" id="email" required />
+      <input type="email" id="email" autocomplete="email" required />
 
       <label for="password" style="margin-top:.5rem;">Password</label>
-      <input type="password" id="password" minlength="8" required />
+      <input type="password" id="password" autocomplete="new-password" minlength="8" required />
 
-      <div id="error" style="color:#b91c1c;margin:.5rem 0;"></div>
-      <div id="ok" style="color:#047857;margin:.5rem 0;"></div>
+      <div id="error" role="alert" style="color:#b91c1c;margin:.5rem 0;"></div>
+      <div id="ok" role="status" style="color:#047857;margin:.5rem 0;"></div>
 
-      <button type="submit" class="cta-button">Sign Up</button>
+      <button disabled id="authSubmit" type="submit" class="cta-button">Sign Up</button>
     </form>
 
     <p style="margin-top:1rem;text-align:center;">

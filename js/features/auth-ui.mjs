@@ -1,0 +1,140 @@
+// UI controllers accept a service so authentication can be tested without live accounts.
+export function setupAccountPage(document, service, navigate, mode) {
+  const $ = id => document.getElementById(id);
+  const form = $('authForm'), submit = $('authSubmit'), email = $('email');
+  const error = $('error'), ok = $('ok');
+  const reset = $('resetPassword'), resend = $('resendVerification');
+  const controls = [submit, reset, resend].filter(Boolean);
+  let busy = false, registered = false, recovering = false;
+  const sync = () => controls.forEach(button => { button.disabled = busy || recovering || (registered && button === submit); });
+  const clear = () => { error.textContent = ''; ok.textContent = ''; };
+  async function run(action) {
+    if (busy || recovering) return;
+    busy = true; sync(); clear();
+    try { await action(); }
+    catch { error.textContent = 'Authentication is unavailable. Please try again.'; }
+    finally { busy = false; sync(); }
+  }
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    if (registered || !form.reportValidity()) return;
+    return run(async () => {
+      const result = mode === 'signup'
+        ? await service.register(email.value, $('password').value)
+        : await service.login(email.value, $('password').value);
+      if (recovering) return;
+      if (result === 'verified') navigate('/members.html');
+      else if (result === 'pending') {
+        registered = true;
+        ok.textContent = 'If registration is available, check your inbox for a verification link.';
+      } else if (result === 'unverified') error.textContent = 'Please verify your email before logging in. You can resend the verification email below.';
+      else error.textContent = mode === 'signup' ? 'Unable to register. Check your details and try again.' : 'Unable to log in. Check your credentials and try again.';
+    });
+  });
+  function emailAction(button, action, success) {
+    button?.addEventListener('click', () => {
+      if (!email.reportValidity()) return;
+      return run(async () => {
+        if (await action(email.value)) ok.textContent = success;
+        else error.textContent = 'Unable to process the request. Please try again later.';
+      });
+    });
+  }
+  emailAction(reset, service.requestRecovery, 'If an account exists for this email, check your inbox for a reset link.');
+  emailAction(resend, service.resend, 'If verification is required, check your inbox for a confirmation link.');
+  if (mode === 'login') {
+    const recoveryForm = $('recoveryForm'), recoverySubmit = $('recoverySubmit');
+    const recoveryError = $('recoveryError'), recoveryStatus = $('recoveryStatus');
+    let recoveryBusy = false;
+    service.subscribe((event, session) => {
+      // No awaited Auth calls inside the provider's event callback.
+      if (event === 'PASSWORD_RECOVERY' && session) {
+        recovering = true; form.hidden = true; recoveryForm.hidden = false;
+        recoverySubmit.disabled = false; sync();
+      } else if (event === 'SIGNED_OUT' && recovering) {
+        recovering = false; recoveryForm.hidden = true; form.hidden = false; sync();
+      }
+    });
+    recoveryForm.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (!recovering || recoveryBusy || !recoveryForm.reportValidity()) return;
+      recoveryError.textContent = ''; recoveryStatus.textContent = '';
+      const password = $('newPassword').value;
+      if (password.length < 8 || password !== $('confirmPassword').value) {
+        recoveryError.textContent = 'Enter matching passwords of at least eight characters.'; return;
+      }
+      recoveryBusy = true; recoverySubmit.disabled = true;
+      try {
+        if (!await service.updatePassword(password)) {
+          recoveryError.textContent = 'Unable to update your password. Request a new link if necessary.'; return;
+        }
+        $('newPassword').value = ''; $('confirmPassword').value = '';
+        recoveryStatus.textContent = 'Password updated.';
+        // The recovery link creates an authenticated session. Continue to the
+        // dashboard, where the user is verified again by the Auth server.
+        recovering = false;
+        navigate('/members.html');
+      } catch { recoveryError.textContent = 'Unable to complete recovery. Please try again.'; }
+      finally { recoveryBusy = false; recoverySubmit.disabled = !recovering; }
+    });
+  }
+  $('authStatus').textContent = '';
+  sync();
+}
+
+export function setupMemberPage(document, service, navigate, defer = fn => setTimeout(fn, 0)) {
+  const $ = id => document.getElementById(id);
+  const gate = $('gate'), content = $('content'), actions = $('gateActions');
+  const title = $('gateTitle'), message = $('gateMessage'), status = $('memberStatus');
+  const resend = $('resendConfirmation');
+  const logoutButtons = [...document.querySelectorAll('[data-logout]')];
+  let revision = 0, currentEmail = '', loggingOut = false, sending = false;
+  const hide = () => { gate.hidden = false; content.hidden = true; actions.hidden = true; $('userEmail').textContent = ''; currentEmail = ''; };
+  async function guard(version) {
+    const result = await service.currentUser();
+    if (version !== revision || loggingOut) return;
+    if (result.status === 'signed-out') { navigate('/login.html'); return; }
+    if (result.status === 'verified') {
+      $('userEmail').textContent = result.email; gate.hidden = true; content.hidden = false; return;
+    }
+    if (result.status === 'unverified') {
+      currentEmail = result.email;
+      title.textContent = 'Email verification required';
+      message.textContent = `Please click the confirmation link sent to ${currentEmail}.`;
+      actions.hidden = false; resend.disabled = !currentEmail || sending;
+    } else {
+      title.textContent = 'Unable to verify your session';
+      message.textContent = 'Please refresh the page or log in again.';
+    }
+  }
+  function scheduleGuard() {
+    const version = ++revision; hide();
+    title.textContent = 'Loading your dashboard…'; message.textContent = 'Checking your session.';
+    defer(() => guard(version));
+  }
+  service.subscribe((event) => {
+    if (event === 'SIGNED_OUT') {
+      ++revision; hide(); navigate('/login.html');
+    } else if (['SIGNED_IN', 'USER_UPDATED', 'TOKEN_REFRESHED'].includes(event) && !loggingOut) scheduleGuard();
+  });
+  resend.addEventListener('click', async () => {
+    if (sending || !currentEmail) return;
+    sending = true; resend.disabled = true;
+    try { status.textContent = await service.resend(currentEmail) ? 'If verification is required, check your inbox.' : 'Unable to resend confirmation. Try again later.'; }
+    finally { sending = false; resend.disabled = !currentEmail; }
+  });
+  logoutButtons.forEach(button => {
+    button.disabled = false;
+    button.addEventListener('click', async () => {
+      if (loggingOut) return;
+      loggingOut = true; ++revision; hide();
+      logoutButtons.forEach(control => { control.disabled = true; });
+      if (await service.logout()) navigate('/login.html');
+      else {
+        title.textContent = 'Unable to log out'; message.textContent = 'Please try again.';
+        loggingOut = false; logoutButtons.forEach(control => { control.disabled = false; });
+      }
+    });
+  });
+  scheduleGuard();
+}

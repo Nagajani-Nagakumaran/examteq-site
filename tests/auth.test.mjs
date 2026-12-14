@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createAuthService } from '../js/services/auth.mjs';
+import { loadAuthClient } from '../js/services/supabase-client.mjs';
+import { setupAccountPage, setupMemberPage } from '../js/features/auth-ui.mjs';
+
+const verified = { email: 'test@example.invalid', email_confirmed_at: '2026-01-01' };
+const pending = { email: verified.email, email_confirmed_at: null };
+const success = data => ({ data, error: null });
+const failure = (code, name) => ({ data: null, error: { code, name, message: 'internal provider details' } });
+const tick = () => new Promise(resolve => setImmediate(resolve));
+function dom() {
+  const nodes = new Map();
+  const element = () => ({ value: '', hidden: false, disabled: false, textContent: '', handlers: {},
+    reportValidity: () => true,
+    addEventListener(type, fn) { this.handlers[type] = fn; },
+    set innerHTML(_) { throw Error('Unsafe HTML write'); },
+  });
+  const get = id => { if (!nodes.has(id)) nodes.set(id, element()); return nodes.get(id); };
+  return { get, document: { getElementById: get, querySelectorAll: () => [get('logout1'), get('logout2')] } };
+}
+const event = { preventDefault() {} };
+
+test('local and preview origins cannot initialise production Supabase Auth', async () => {
+  for (const origin of ['http://localhost:8000', 'http://127.0.0.1:8000', 'https://preview.example.invalid', 'https://examteq.com.example.invalid']) {
+    await assert.rejects(loadAuthClient(origin), /disabled outside/);
+  }
+});
+
+test('login distinguishes verified, unverified and failed accounts without leaking provider errors', async () => {
+  let result = success({ user: verified });
+  const service = createAuthService({ signInWithPassword: async credentials => {
+    assert.deepEqual(credentials, { email: verified.email, password: 'test password' }); return result;
+  } });
+  const login = () => service.login(` ${verified.email} `, 'test password');
+  assert.equal(await login(), 'verified');
+  result = success({ user: pending }); assert.equal(await login(), 'unverified');
+  result = failure('email_not_confirmed'); assert.equal(await login(), 'unverified');
+  result = failure('invalid_credentials'); assert.equal(await login(), 'error');
+});
+
+test('registration, resend and recovery retain the production callback URLs', async () => {
+  let registration = success({ user: pending, session: null });
+  const service = createAuthService({
+    signUp: async input => { assert.equal(input.options.emailRedirectTo, 'https://examteq.com/members.html'); return registration; },
+    resend: async input => { assert.deepEqual(input, { type: 'signup', email: verified.email, options: { emailRedirectTo: 'https://examteq.com/members.html' } }); return success(); },
+    resetPasswordForEmail: async (email, options) => { assert.equal(email, verified.email); assert.deepEqual(options, { redirectTo: 'https://examteq.com/login.html' }); return success(); },
+  });
+  assert.equal(await service.register(verified.email, 'test password'), 'pending');
+  registration = success({ user: verified, session: {} });
+  assert.equal(await service.register(verified.email, 'test password'), 'verified');
+  registration = failure('weak_password'); assert.equal(await service.register(verified.email, 'test password'), 'error');
+  assert.equal(await service.resend(verified.email), true);
+  assert.equal(await service.requestRecovery(verified.email), true);
+});
+
+test('server user lookup fails closed and distinguishes missing sessions from network errors', async () => {
+  let result = success({ user: verified });
+  const service = createAuthService({ getUser: async () => result });
+  assert.deepEqual(await service.currentUser(), { status: 'verified', email: verified.email });
+  result = success({ user: pending }); assert.equal((await service.currentUser()).status, 'unverified');
+  result = failure(undefined, 'AuthSessionMissingError'); assert.equal((await service.currentUser()).status, 'signed-out');
+  result = failure('network'); assert.deepEqual(await service.currentUser(), { status: 'error' });
+  const broken = createAuthService({ getUser: async () => { throw Error('network'); } });
+  assert.deepEqual(await broken.currentUser(), { status: 'error' });
+});
+
+test('password updates and logout report provider failures without throwing', async () => {
+  const service = createAuthService({
+    updateUser: async input => { assert.deepEqual(input, { password: 'new password' }); return success(); },
+    signOut: async () => failure('network'),
+    resetPasswordForEmail: async () => { throw Error('network'); },
+  });
+  assert.equal(await service.updatePassword('new password'), true);
+  assert.equal(await service.logout(), false);
+  assert.equal(await service.requestRecovery(verified.email), false);
+});
+
+test('login blocks overlapping requests and routes only verified results', async () => {
+  const { get, document } = dom();
+  let finish, calls = 0; const routes = [];
+  setupAccountPage(document, { login: () => { calls++; return new Promise(resolve => { finish = resolve; }); }, subscribe() {} }, p => routes.push(p), 'login');
+  const submit = get('authForm').handlers.submit;
+  const first = submit(event); assert.equal(get('authSubmit').disabled, true);
+  await submit(event); assert.equal(calls, 1);
+  finish('unverified'); await first; assert.equal(routes.length, 0); assert.match(get('error').textContent, /verify/);
+  const second = submit(event); finish('verified'); await second; assert.deepEqual(routes, ['/members.html']);
+});
+
+test('recovery requires a recovery event and matching passwords before updating', async () => {
+  const { get, document } = dom(); const routes = []; let callback, calls = 0;
+  setupAccountPage(document, { subscribe: fn => { callback = fn; }, updatePassword: async password => { assert.equal(password, 'new password'); calls++; return true; } }, p => routes.push(p), 'login');
+  const submit = get('recoveryForm').handlers.submit;
+  get('newPassword').value = 'new password'; get('confirmPassword').value = 'mismatch';
+  await submit(event); assert.equal(calls, 0);
+  callback('PASSWORD_RECOVERY', null); await submit(event); assert.equal(calls, 0);
+  callback('PASSWORD_RECOVERY', {}); assert.equal(get('authForm').hidden, true); assert.equal(get('recoveryForm').hidden, false);
+  await submit(event); assert.match(get('recoveryError').textContent, /matching/); assert.equal(calls, 0);
+  get('confirmPassword').value = 'new password'; await submit(event);
+  assert.equal(calls, 1); assert.deepEqual(routes, ['/members.html']); assert.equal(get('newPassword').value, '');
+});
+
+test('registration prevents duplicate successful signup and email actions validate input', async () => {
+  const { get, document } = dom(); let calls = 0;
+  setupAccountPage(document, { register: async () => { calls++; return 'pending'; } }, () => {}, 'signup');
+  await get('authForm').handlers.submit(event); await get('authForm').handlers.submit(event);
+  assert.equal(calls, 1); assert.equal(get('authSubmit').disabled, true); assert.match(get('ok').textContent, /verification/);
+  const login = dom(); let sent = 0;
+  setupAccountPage(login.document, { subscribe() {}, requestRecovery: async () => { sent++; return true; } }, () => {}, 'login');
+  login.get('email').reportValidity = () => false;
+  await login.get('resetPassword').handlers.click(); assert.equal(sent, 0);
+  login.get('email').reportValidity = () => true;
+  await login.get('resetPassword').handlers.click(); assert.equal(sent, 1); assert.match(login.get('ok').textContent, /If an account exists/);
+});
+
+test('dashboard renders user email only as text and hides content on verification failure', async () => {
+  const { get, document } = dom(); const routes = []; let callback;
+  const email = '<img src=x onerror=alert(1)>@example.invalid';
+  let result = { status: 'unverified', email };
+  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentUser: async () => result }, p => routes.push(p), fn => fn());
+  await tick(); assert.equal(get('content').hidden, true); assert.ok(get('gateMessage').textContent.includes(email));
+  result = { status: 'verified', email }; callback('SIGNED_IN'); await tick();
+  assert.equal(get('userEmail').textContent, email); assert.equal(get('content').hidden, false);
+  result = { status: 'error' }; callback('TOKEN_REFRESHED'); await tick();
+  assert.equal(get('content').hidden, true); assert.equal(get('userEmail').textContent, ''); assert.equal(routes.length, 0);
+});
+
+test('late user lookup cannot reveal dashboard after sign-out', async () => {
+  const { get, document } = dom(); const routes = []; let callback, finish;
+  setupMemberPage(document, { subscribe: fn => { callback = fn; }, currentUser: () => new Promise(resolve => { finish = resolve; }) }, p => routes.push(p), fn => fn());
+  callback('SIGNED_OUT'); finish({ status: 'verified', email: verified.email }); await tick();
+  assert.equal(get('content').hidden, true); assert.deepEqual(routes, ['/login.html']);
+});
