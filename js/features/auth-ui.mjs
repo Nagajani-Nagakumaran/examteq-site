@@ -5,9 +5,26 @@ export function setupAccountPage(document, service, navigate, mode) {
   const error = $('error'), ok = $('ok');
   const reset = $('resetPassword'), resend = $('resendVerification');
   const controls = [submit, reset, resend].filter(Boolean);
-  let busy = false, registered = false, recovering = false;
+  let busy = false, registered = false, recovering = false, requestingReset = false;
   const sync = () => controls.forEach(button => { button.disabled = busy || recovering || (registered && button === submit); });
   const clear = () => { error.textContent = ''; ok.textContent = ''; };
+  function showResetRequest(show, focus = true) {
+    requestingReset = show;
+    const password = $('password');
+    password.value = '';
+    password.hidden = show; password.disabled = show; password.required = !show;
+    $('passwordLabel').hidden = show;
+    resend.hidden = show;
+    $('signupPrompt').hidden = show;
+    $('authTitle').textContent = show ? 'Reset your password' : 'Member Login';
+    $('authIntro').textContent = show
+      ? 'Enter your email address and we will send you a password reset link.'
+      : 'Access your exclusive resources and topic tests.';
+    submit.textContent = show ? 'Send reset link' : 'Login';
+    reset.textContent = show ? 'Back to login' : 'Forgot password?';
+    clear();
+    if (focus) (show ? email : password).focus();
+  }
   async function run(action) {
     if (busy || recovering) return;
     busy = true; sync(); clear();
@@ -17,7 +34,16 @@ export function setupAccountPage(document, service, navigate, mode) {
   }
   form.addEventListener('submit', event => {
     event.preventDefault();
-    if (registered || !form.reportValidity()) return;
+    if (busy || recovering || registered) return;
+    if (requestingReset) {
+      if (!email.reportValidity()) return;
+      return run(async () => {
+        if (await service.requestRecovery(email.value)) {
+          if (!recovering) ok.textContent = 'If an account exists for this email, check your inbox for a reset link.';
+        } else if (!recovering) error.textContent = 'Unable to process the request. Please try again later.';
+      });
+    }
+    if (!form.reportValidity()) return;
     return run(async () => {
       const result = mode === 'signup'
         ? await service.register(email.value, $('password').value)
@@ -40,19 +66,26 @@ export function setupAccountPage(document, service, navigate, mode) {
       });
     });
   }
-  emailAction(reset, service.requestRecovery, 'If an account exists for this email, check your inbox for a reset link.');
   emailAction(resend, service.resend, 'If verification is required, check your inbox for a confirmation link.');
   if (mode === 'login') {
+    reset.addEventListener('click', () => {
+      if (busy || recovering) return;
+      showResetRequest(!requestingReset);
+    });
     const recoveryForm = $('recoveryForm'), recoverySubmit = $('recoverySubmit');
     const recoveryError = $('recoveryError'), recoveryStatus = $('recoveryStatus');
     let recoveryBusy = false;
     service.subscribe((event, session) => {
       // No awaited Auth calls inside the provider's event callback.
       if (event === 'PASSWORD_RECOVERY' && session) {
-        recovering = true; form.hidden = true; recoveryForm.hidden = false;
+        recovering = true; showResetRequest(false, false);
+        $('authTitle').textContent = 'Reset your password';
+        $('authIntro').textContent = 'Choose a new password for your ExamTeq account.';
+        $('signupPrompt').hidden = true;
+        form.hidden = true; recoveryForm.hidden = false;
         recoverySubmit.disabled = false; sync();
       } else if (event === 'SIGNED_OUT' && recovering) {
-        recovering = false; recoveryForm.hidden = true; form.hidden = false; sync();
+        recovering = false; recoveryForm.hidden = true; form.hidden = false; showResetRequest(false, false); sync();
       }
     });
     recoveryForm.addEventListener('submit', async event => {

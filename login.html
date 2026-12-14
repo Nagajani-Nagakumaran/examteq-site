@@ -19,22 +19,22 @@
   <header></header>
 
   <main class="form-section">
-    <h1>Member Login</h1>
-    <p class="muted">Access your exclusive resources and topic tests.</p>
+    <h1 id="authTitle">Member Login</h1>
+    <p id="authIntro" class="muted">Access your exclusive resources and topic tests.</p>
 
     <p id="authStatus" role="status">Loading authentication…</p>
     <form id="authForm">
       <label for="email">Email</label>
       <input type="email" id="email" autocomplete="email" required />
 
-      <label for="password" style="margin-top:.5rem;">Password</label>
+      <label id="passwordLabel" for="password" style="margin-top:.5rem;">Password</label>
       <input type="password" id="password" autocomplete="current-password" required />
 
       <div id="error" role="alert" style="color:#b91c1c; font-size:.95rem; margin:.5rem 0;"></div>
       <div id="ok" role="status" style="color:#047857; font-size:.95rem; margin:.5rem 0;"></div>
 
       <button disabled id="authSubmit" type="submit" class="cta-button">Login</button>
-      <button disabled id="resetPassword" class="cta-button" type="button" style="background:#6b7280;margin-left:.5rem;">Forgot password</button>
+      <button disabled id="resetPassword" class="cta-button" type="button" style="background:#6b7280;margin-left:.5rem;">Forgot password?</button>
       <button disabled id="resendVerification" class="cta-button" type="button" style="background:#6b7280;margin-top:.5rem;">Resend verification email</button>
     </form>
 
@@ -49,7 +49,7 @@
       <button disabled id="recoverySubmit" type="submit" class="cta-button">Update password</button>
     </form>
 
-    <p style="margin-top:1rem; text-align:center;">
+    <p id="signupPrompt" style="margin-top:1rem; text-align:center;">
       New to ExamTeq? <a href="/Signup.html">Create an Account</a>
     </p>
   </main>

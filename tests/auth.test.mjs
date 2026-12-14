@@ -12,7 +12,7 @@ const tick = () => new Promise(resolve => setImmediate(resolve));
 function dom() {
   const nodes = new Map();
   const element = () => ({ value: '', hidden: false, disabled: false, textContent: '', handlers: {},
-    reportValidity: () => true,
+    reportValidity: () => true, focus() { this.focused = true; },
     addEventListener(type, fn) { this.handlers[type] = fn; },
     set innerHTML(_) { throw Error('Unsafe HTML write'); },
   });
@@ -128,10 +128,55 @@ test('registration prevents duplicate successful signup and email actions valida
   assert.equal(calls, 1); assert.equal(get('authSubmit').disabled, true); assert.match(get('ok').textContent, /verification/);
   const login = dom(); let sent = 0;
   setupAccountPage(login.document, { subscribe() {}, requestRecovery: async () => { sent++; return true; } }, () => {}, 'login');
+  login.get('resetPassword').handlers.click(); assert.equal(sent, 0);
   login.get('email').reportValidity = () => false;
-  await login.get('resetPassword').handlers.click(); assert.equal(sent, 0);
+  await login.get('authForm').handlers.submit(event); assert.equal(sent, 0);
   login.get('email').reportValidity = () => true;
-  await login.get('resetPassword').handlers.click(); assert.equal(sent, 1); assert.match(login.get('ok').textContent, /If an account exists/);
+  await login.get('authForm').handlers.submit(event); assert.equal(sent, 1); assert.match(login.get('ok').textContent, /If an account exists/);
+});
+
+test('forgot password shows only the email and returning restores login without retaining the password', async () => {
+  const { get, document } = dom(); let loginCalls = 0, recoveryCalls = 0;
+  setupAccountPage(document, {
+    subscribe() {}, login: async () => { loginCalls++; return 'error'; },
+    requestRecovery: async email => { assert.equal(email, verified.email); recoveryCalls++; return true; },
+  }, () => {}, 'login');
+  get('email').value = verified.email; get('password').value = 'old password';
+  get('resetPassword').handlers.click();
+  assert.equal(recoveryCalls, 0); assert.equal(get('password').value, '');
+  assert.equal(get('password').hidden, true); assert.equal(get('password').disabled, true);
+  assert.equal(get('password').required, false); assert.equal(get('passwordLabel').hidden, true);
+  assert.equal(get('resendVerification').hidden, true); assert.equal(get('signupPrompt').hidden, true);
+  assert.equal(get('authSubmit').textContent, 'Send reset link');
+  assert.equal(get('resetPassword').textContent, 'Back to login');
+  assert.equal(get('email').focused, true);
+  await get('authForm').handlers.submit(event);
+  assert.equal(recoveryCalls, 1); assert.equal(loginCalls, 0);
+  get('resetPassword').handlers.click();
+  assert.equal(get('password').hidden, false); assert.equal(get('password').disabled, false);
+  assert.equal(get('password').required, true); assert.equal(get('passwordLabel').hidden, false);
+  assert.equal(get('resendVerification').hidden, false); assert.equal(get('signupPrompt').hidden, false);
+  assert.equal(get('email').value, verified.email); assert.equal(get('ok').textContent, '');
+  assert.equal(get('authSubmit').textContent, 'Login'); assert.equal(get('password').focused, true);
+  await get('authForm').handlers.submit(event); assert.equal(loginCalls, 1);
+});
+
+test('reset request blocks duplicate submissions and mode switching while pending; failure allows retry', async () => {
+  const { get, document } = dom(); let finish, calls = 0;
+  setupAccountPage(document, { subscribe() {}, requestRecovery: () => {
+    calls++; return new Promise(resolve => { finish = resolve; });
+  } }, () => {}, 'login');
+  get('resetPassword').handlers.click();
+  const first = get('authForm').handlers.submit(event);
+  assert.equal(get('authSubmit').disabled, true); assert.equal(get('resetPassword').disabled, true);
+  get('resetPassword').handlers.click(); await get('authForm').handlers.submit(event);
+  assert.equal(calls, 1); assert.equal(get('password').hidden, true);
+  finish(false); await first;
+  assert.match(get('error').textContent, /Unable to process/);
+  assert.equal(get('authSubmit').disabled, false);
+  const retry = get('authForm').handlers.submit(event); finish(true); await retry;
+  assert.equal(calls, 2); assert.equal(get('error').textContent, '');
+  assert.match(get('ok').textContent, /If an account exists/);
 });
 
 test('dashboard renders user email only as text and hides content on verification failure', async () => {
