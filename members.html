@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="description" content="ExamTeq member dashboard for exclusive access to topic tests and video tutorials." />
+  <meta name="description" content="ExamTeq member dashboard for assigned learning materials." />
   <title>Member Dashboard | ExamTeq</title>
 
   <link rel="stylesheet" href="/styles.css" />
@@ -18,7 +18,10 @@
     .cta-row { display:flex; gap:.6rem; flex-wrap:wrap; margin-top:1rem; }
     .cta-button { background:#0b1e44; color:#fff; border:none; padding:.7rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; }
     .notice { background:#eef6ff; border:1px solid #d8e7ff; color:#0b1e44; border-radius:12px; padding:.8rem 1rem; }
-      [hidden] { display: none !important; }
+    .resource-row { display:flex; align-items:center; justify-content:space-between; gap:1rem; padding:.65rem 0; border-bottom:1px solid #e4e7ec; flex-wrap:wrap; }
+    .resource-row span { overflow-wrap:anywhere; }
+    #resourceList section { margin-top:1rem; }
+    [hidden] { display: none !important; }
   </style>
 
   <script type="module" src="/js/features/auth-page.mjs" data-auth-page="members"></script>
@@ -55,7 +58,15 @@
     <section class="card" style="margin-top:1rem;">
       <h2>Your membership</h2>
       <p class="notice">Your ExamTeq membership is approved.</p>
-      <p class="muted">Your learning materials will appear here when available. Please contact our team for your confirmed class arrangements.</p>
+      <p class="muted">Please contact our team for your confirmed class arrangements.</p>
+    </section>
+
+    <section class="card" style="margin-top:1rem;" aria-labelledby="resourcesHeading">
+      <h2 id="resourcesHeading">Your learning materials</h2>
+      <p class="muted">Download worksheets and revision materials assigned to your account.</p>
+      <button type="button" id="resourceRefresh" class="cta-button" disabled>Refresh materials</button>
+      <p id="resourceStatus" role="status" aria-live="polite"></p>
+      <div id="resourceList"></div>
     </section>
 
     <div class="cta-row" style="margin-top:2rem;">

@@ -140,20 +140,20 @@ export function setupAccountPage(document, service, navigate, mode) {
   sync();
 }
 
-export function setupMemberPage(document, service, navigate, defer = fn => setTimeout(fn, 0)) {
+export function setupMemberPage(document, service, navigate, defer = fn => setTimeout(fn, 0), resources) {
   const $ = id => document.getElementById(id);
   const gate = $('gate'), content = $('content'), actions = $('gateActions');
   const title = $('gateTitle'), message = $('gateMessage'), status = $('memberStatus');
   const resend = $('resendConfirmation');
   const logoutButtons = [...document.querySelectorAll('[data-logout]')];
   let revision = 0, currentEmail = '', loggingOut = false, sending = false;
-  const hide = () => { gate.hidden = false; content.hidden = true; actions.hidden = true; $('userEmail').textContent = ''; currentEmail = ''; };
+  const hide = () => { resources?.clear(); gate.hidden = false; content.hidden = true; actions.hidden = true; $('userEmail').textContent = ''; currentEmail = ''; };
   async function guard(version) {
     const result = await service.currentMember();
     if (version !== revision || loggingOut) return;
     if (result.status === 'signed-out') { navigate('/login.html'); return; }
     if (result.status === 'verified') {
-      $('userEmail').textContent = result.email; gate.hidden = true; content.hidden = false; return;
+      $('userEmail').textContent = result.email; gate.hidden = true; content.hidden = false; resources?.load(result.id); return;
     }
     if (result.status === 'unverified') {
       currentEmail = result.email;
