@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { shuffle } from '../js/core/random.mjs';
-import { buildTableFacts, buildPracticePool, buildFlashcardPool } from '../js/core/times-tables.mjs';
+import { buildTableFacts, buildPracticePool, buildFlashcardPool, buildPracticeSession, buildTimesTableOptions } from '../js/core/times-tables.mjs';
 
 const tables = Array.from({ length: 12 }, (_, i) => i + 1);
 function seededRandom(seed) {
@@ -86,4 +86,89 @@ test('shuffle operates in place and preserves every element including duplicates
   assert.deepEqual([...items].sort(), [1, 1, 2, 3, 4]);
   assert.deepEqual(shuffle([]), []);
   assert.deepEqual(shuffle([1]), [1]);
+});
+
+
+test('sessions deliver the requested goal for every supported configuration', () => {
+  for (const selected of [[1], [12], [2, 5], tables]) {
+    for (const operation of ['mul', 'div', 'mix']) {
+      for (const mode of ['fill', 'mcq', 'mix']) {
+        for (const order of ['sequential', 'random']) {
+          const facts = buildTableFacts(selected, operation);
+          const keys = facts.map(q => q.text).sort();
+          for (const goal of [10, 20, 30]) {
+            const session = buildPracticeSession(selected, operation, mode, order, goal, seededRandom(42));
+            assert.equal(session.length, goal);
+            for (const q of session) {
+              assertFact(q);
+              assert.ok(keys.includes(q.text));
+              assert.ok(mode === 'mix' ? ['fill', 'mcq'].includes(q.qMode) : q.qMode === mode);
+            }
+            for (let i = 0; i < goal; i += facts.length) {
+              const cycle = session.slice(i, i + facts.length).map(q => q.text);
+              assert.equal(new Set(cycle).size, cycle.length);
+              if (cycle.length === facts.length) assert.deepEqual(cycle.sort(), keys);
+            }
+          }
+        }
+      }
+    }
+  }
+});
+
+test('sequential sessions repeat the original order after a complete cycle', () => {
+  for (const operation of ['mul', 'div', 'mix']) {
+    const pool = buildPracticePool([3], operation, 'fill', 'sequential');
+    const session = buildPracticeSession([3], operation, 'fill', 'sequential', 30);
+    assert.deepEqual(session, Array.from({ length: 30 }, (_, i) => pool[i % pool.length]));
+  }
+});
+
+test('random sessions are reproducible and never repeat a fact at a cycle boundary', () => {
+  for (let seed = 0; seed < 100; seed++) {
+    const make = () => buildPracticeSession([7], 'mul', 'mix', 'random', 30, seededRandom(seed));
+    const session = make();
+    assert.deepEqual(session, make());
+    for (let i = 1; i < session.length; i++) assert.notEqual(session[i].text, session[i - 1].text);
+    assert.deepEqual(session.slice(0, 12), buildPracticePool([7], 'mul', 'mix', 'random', seededRandom(seed)));
+  }
+});
+
+test('random cycle boundary is corrected without retrying random draws', () => {
+  // First shuffle leaves the order intact; second moves the last fact to the front.
+  let draws = 0;
+  const random = () => draws++ === 11 ? 0 : 0.999;
+  const session = buildPracticeSession([7], 'mul', 'fill', 'random', 30, random);
+  assert.equal(session.length, 30);
+  assert.equal(session[11].text, '7 × 12 = ?');
+  assert.equal(session[12].text, '7 × 2 = ?');
+  assert.equal(session[13].text, '7 × 12 = ?');
+  assert.equal(new Set(session.slice(12, 24).map(q => q.text)).size, 12);
+});
+
+test('empty practice sessions terminate and unsupported goals are rejected', () => {
+  assert.deepEqual(buildPracticeSession([], 'mul', 'fill', 'random', 30), []);
+  for (const goal of [0, -1, 1.5, 31, Infinity, '30']) {
+    assert.throws(() => buildPracticeSession([1], 'mul', 'fill', 'random', goal), RangeError);
+  }
+});
+
+test('times-table distractors contain four distinct positive integers and exactly one correct answer', () => {
+  for (let correct = 1; correct <= 144; correct++) {
+    for (const random of [() => 0, () => 0.999, seededRandom(correct)]) {
+      const options = buildTimesTableOptions(correct, random);
+      assert.equal(options.length, 4);
+      assert.equal(new Set(options).size, 4);
+      assert.equal(options.filter(value => value === correct).length, 1);
+      const span = Math.max(3, Math.round(Math.max(10, correct) * 0.25));
+      assert.ok(options.every(value => Number.isInteger(value) && value > 0 && Math.abs(value - correct) <= span));
+    }
+  }
+});
+
+test('times-table distractors are reproducible and reject out-of-range answers', () => {
+  assert.deepEqual(buildTimesTableOptions(36, seededRandom(42)), buildTimesTableOptions(36, seededRandom(42)));
+  for (const answer of [0, -1, 1.5, 145, NaN, '4']) {
+    assert.throws(() => buildTimesTableOptions(answer), RangeError);
+  }
 });

@@ -1,5 +1,4 @@
-import { shuffle } from './js/core/random.mjs';
-import { buildPracticePool } from './js/core/times-tables.mjs';
+import { buildPracticeSession, buildTimesTableOptions } from './js/core/times-tables.mjs';
 
 (function () {
   'use strict';
@@ -91,20 +90,7 @@ import { buildPracticePool } from './js/core/times-tables.mjs';
 
   // ===== Pool builder =====
   function buildPool(){
-    return buildPracticePool(state.selected, state.op, state.mode, state.order);
-  }
-
-  // MCQ options tuned for integer answers
-  function mcqOptions(correct){
-    const set = new Set([correct]);
-    while (set.size < 4) {
-      const span  = Math.max(3, Math.round(Math.max(10, correct) * 0.25));
-      const delta = Math.floor(Math.random() * span) + 1;
-      const sign  = Math.random() < 0.5 ? -1 : 1;
-      const cand  = Math.max(1, correct + sign * delta);
-      set.add(cand);
-    }
-    const arr = Array.from(set); shuffle(arr); return arr;
+    return buildPracticeSession(state.selected, state.op, state.mode, state.order, state.goal);
   }
 
   function renderQ(){
@@ -119,7 +105,7 @@ import { buildPracticePool } from './js/core/times-tables.mjs';
 
     if (qMode === 'mcq') {
       const grid = document.createElement('div'); grid.className='choices';
-      for (const v of mcqOptions(state.current.ans)){
+      for (const v of buildTimesTableOptions(state.current.ans)){
         const d = document.createElement('div');
         d.className='choice'; d.textContent=String(v); d.tabIndex=0; d.setAttribute('role','button');
         d.addEventListener('click',()=>selectChoice(d));
