@@ -3,8 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="description" content="Buy ExamTeq topic tests and unlock guided video tutorials. Ideal for focused learning and revision." />
+  <meta name="description" content="Enquire about topic-focused tuition and learning materials." />
   <title>Topic Tests | ExamTeq</title>
+  <link rel="icon" href="/favicon.ico" />
   <link rel="stylesheet" href="/styles.css" />
   <style>
     :root { --etq-max: 1100px; }
@@ -32,18 +33,18 @@
 </head>
 <body>
   <header>
-    <nav class="navbar container">
+    <nav class="navbar container simple-nav" aria-label="Primary">
       <div class="logo">ExamTeq</div>
       <ul class="nav-links">
         <li><a href="/index.html">Home</a></li>
-        <li><a href="/book.html">Book</a></li>
+        <li><a href="/book.html">Enquire</a></li>
         <li><a href="/services.html">Services</a></li>
         <li><a href="/mock-exams.html">Mock Exams</a></li>
         <li><a class="active" href="/topic-tests.html">Topic Tests</a></li>
         <li><a href="/resources.html">Free Resources</a></li>
         <li><a href="/contact.html">Contact</a></li>
         <li><a href="/login.html" class="nav-link">Member Login</a></li>
-        <li><a href="/book.html" class="cta-button">Book a Trial</a></li>
+        <li><a href="/book.html" class="cta-button">Enquire About Tuition</a></li>
       </ul>
     </nav>
   </header>
@@ -51,7 +52,7 @@
   <!-- HERO -->
   <section class="page-hero container">
     <h1>Interactive Topic Tests</h1>
-    <p class="muted">Master key concepts with downloadable tests + guided video solutions. Perfect for focused revision and measurable progress.</p>
+    <p class="muted">Explore areas of study and enquire about focused tuition support.</p>
   </section>
 
   <main class="container">
@@ -67,57 +68,37 @@
     <section class="grid" id="products" aria-live="polite">
       <!-- English Comprehension -->
       <article class="card product" data-tags="english">
-        <h3>English: Comprehension Pack</h3>
-        <p class="muted meta">Years 4–6 • 5 papers • model answers</p>
-        <ul>
-          <li>5 unique comprehension papers (mixed difficulty)</li>
-          <li>Model answers + marking guide</li>
-          <li>Video analysis for each paper <span class="lock">(members)</span></li>
-        </ul>
+        <h3>English: Comprehension</h3>
+        <p class="muted meta">Years 4–6</p>
+        <p>Ask us about tuition and learning materials for this topic.</p>
         <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-top:.5rem;">
-          <span class="price">£7.99</span>
-          <a href="#" class="cta-button" onclick="buy('English: Comprehension Pack','7.99')">Buy Now</a>
-          <a href="#" class="cta-button secondary" onclick="prefill('/book.html',{subject:'English Comprehension Check‑in'})">Book a check‑in</a>
+          <a href="/book.html" class="cta-button">Enquire about support</a>
         </div>
       </article>
 
       <!-- Maths Word Problems -->
       <article class="card product" data-tags="maths">
-        <h3>Maths: Word Problems Set</h3>
-        <p class="muted meta">Years 4–6 • 10 scenario questions • video breakdown</p>
-        <ul>
-          <li>10 problem‑solving tasks with structured hints</li>
-          <li>Step‑by‑step solution videos <span class="lock">(members)</span></li>
-          <li>Auto‑marked Google Form (optional)</li>
-        </ul>
+        <h3>Maths: Word Problems</h3>
+        <p class="muted meta">Years 4–6</p>
+        <p>Ask us about tuition and learning materials for this topic.</p>
         <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-top:.5rem;">
-          <span class="price">£6.99</span>
-          <a href="#" class="cta-button" onclick="buy('Maths: Word Problems Set','6.99')">Buy Now</a>
-          <a href="#" class="cta-button secondary" onclick="prefill('/book.html',{subject:'Maths Word‑Problems Review'})">Book a check‑in</a>
+          <a href="/book.html" class="cta-button">Enquire about support</a>
         </div>
       </article>
 
       <!-- Grammar & Vocabulary -->
       <article class="card product" data-tags="grammar,english">
         <h3>Grammar & Vocabulary</h3>
-        <p class="muted meta">Synonyms • Antonyms • Grammar MCQs</p>
-        <ul>
-          <li>Targeted synonym/antonym drills</li>
-          <li>Grammar MCQs + tips video <span class="lock">(members)</span></li>
-          <li>Trackable PDF workbook</li>
-        </ul>
+        <p class="muted meta">Years 4–6</p>
+        <p>Ask us about tuition and learning materials for this topic.</p>
         <div style="display:flex; gap:.5rem; flex-wrap:wrap; align-items:center; margin-top:.5rem;">
-          <span class="price">£5.99</span>
-          <a href="#" class="cta-button" onclick="buy('Grammar & Vocabulary','5.99')">Buy Now</a>
-          <a href="#" class="cta-button secondary" onclick="prefill('/book.html',{subject:'Grammar & Vocab Support'})">Book a check‑in</a>
+          <a href="/book.html" class="cta-button">Enquire about support</a>
         </div>
       </article>
     </section>
 
     <!-- MEMBER BANNER -->
-    <section class="member-banner" style="margin-top:1.5rem;">
-      <strong>🎓 Member Access Only:</strong> Video explanations are available to registered students. <a href="/login.html" style="color:#fff; text-decoration:underline;">Log in</a> or <a href="/signup.html" style="color:#fff; text-decoration:underline;">create an account</a> to unlock full access.
-    </section>
+    <section class="member-banner" style="margin-top:1.5rem;">Approved members can access their assigned PDFs through <a href="/login.html" style="color:#fff; text-decoration:underline;">Member Login</a>.</section>
   </main>
 
   <!-- FOOTER -->
@@ -131,7 +112,7 @@
         <h3>Links</h3>
         <ul>
           <li><a href="/index.html">Home</a></li>
-          <li><a href="/book.html">Book</a></li>
+          <li><a href="/book.html">Enquire</a></li>
           <li><a href="/mock-exams.html">Mocks</a></li>
           <li><a href="/resources.html">Resources</a></li>
           <li><a href="/login.html">Login</a></li>
@@ -139,10 +120,10 @@
       </div>
       <div class="footer-block">
         <h3>Contact</h3>
-        <p><a href="mailto:info@examteq.com">info@examteq.com</a><br/>+44 1234 567890<br/>London, UK</p>
+        <p><a href="mailto:info@examteq.com">info@examteq.com</a><br/>London, UK</p>
       </div>
     </div>
-    <div class="footer-copy">&copy; 2025 ExamTeq. All rights reserved.</div>
+    <div class="footer-copy">&copy; ExamTeq. All rights reserved.</div>
   </footer>
 
   <!-- Optional: Supabase auth header switch -->
@@ -154,7 +135,7 @@
     const products = document.querySelectorAll('#products .product');
     chips.forEach(chip => {
       chip.addEventListener('click', () => {
-        chips.forEach(c => c.classList.remove('active')); chip.classList.add('active');
+        chips.forEach(c => { c.classList.toggle('active', c === chip); c.setAttribute('aria-selected', String(c === chip)); });
         const tag = chip.dataset.filter;
         products.forEach(p => {
           const tags = (p.dataset.tags || '').split(',').map(s => s.trim());
@@ -164,17 +145,6 @@
       });
     });
 
-    // Prefill helper
-    function prefill(url, params){
-      const qs = new URLSearchParams(params).toString();
-      location.href = `${url}?${qs}`;
-    }
-
-    // Buy placeholder (swap to Stripe later)
-    function buy(name, price){
-      // For now, send to booking with subject prefilled; can replace with Stripe Checkout
-      prefill('/book.html', { subject: `${name} — Purchase enquiry` });
-    }
   </script>
 </body>
 </html>

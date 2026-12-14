@@ -26,8 +26,8 @@
     <section class="panel">
       <h2>Setup</h2>
       <div class="box">
-        <div class="label">Tables</div>
-        <div id="tables" class="tables"></div>
+        <div class="label" id="tables-label">Tables</div>
+        <div id="tables" class="tables" role="group" aria-labelledby="tables-label"></div>
         <div class="mini-actions">
           <button id="all" class="chip-ghost" type="button">Select all</button>
           <button id="none" class="chip-ghost" type="button">Clear</button>
@@ -38,8 +38,8 @@
 
       <div class="row">
         <div class="box">
-          <div class="label">Type</div>
-          <div class="pills">
+          <div class="label" id="op-label">Type</div>
+          <div class="pills" role="group" aria-labelledby="op-label">
             <input type="radio" name="op" id="op-mul" value="mul"><label for="op-mul">Multiplication (×)</label>
             <input type="radio" name="op" id="op-div" value="div"><label for="op-div">Division (÷)</label>
             <input type="radio" name="op" id="op-mix" value="mix" checked><label for="op-mix">Mixed</label>
@@ -47,8 +47,8 @@
         </div>
 
         <div class="box">
-          <div class="label">Order</div>
-          <div class="pills">
+          <div class="label" id="order-label">Order</div>
+          <div class="pills" role="group" aria-labelledby="order-label">
             <input type="radio" name="order" id="o-seq" value="sequential" checked><label for="o-seq">In order</label>
             <input type="radio" name="order" id="o-rand" value="random"><label for="o-rand">Random</label>
           </div>
@@ -56,7 +56,7 @@
       </div>
 
       <div class="startbar">
-        <span class="tip">Click the card to flip. Use ← → keys to move.</span>
+        <span class="tip" id="card-tip">Tap or press Space to flip the card. Use ← → keys or swipe to move.</span>
         <div class="btns">
           <button id="restart" class="btn-ghost" type="button">Rebuild</button>
         </div>
@@ -66,9 +66,9 @@
     <section class="panel">
       <h2>Flash Card</h2>
 
-      <div id="card" class="fc-card" aria-live="polite" title="Click to flip">
-        <div id="fc-text" class="q">2 × 3 = ?</div>
-      </div>
+      <button id="card" class="fc-card" type="button" aria-describedby="card-tip">
+        <span id="fc-text" class="q">2 × 3 = ?</span>
+      </button>
 
       <div class="row-actions">
         <button id="prev" class="btn-ghost" type="button">Prev</button>
@@ -78,11 +78,12 @@
 
       <div id="meta" class="fc-meta"></div>
       <div id="msg" class="feedback"></div>
+      <div id="announcement" class="fc-sr-only" role="status" aria-atomic="true"></div>
     </section>
   </main>
 
   <footer class="ftr">© <span id="yr"></span> ExamTeq • Flash Cards</footer>
 
-  <script src="flashcards.js" defer></script>
+  <script type="module" src="flashcards.js"></script>
 </body>
 </html>

@@ -1,3 +1,6 @@
+import { createArithmeticGenerator } from './js/core/advanced-arithmetic.mjs';
+import { remainingSeconds, scorePercentage, certificateEligible } from './js/core/assessment.mjs';
+
 (() => {
   const $  = s => document.querySelector(s);
   const $$ = s => Array.from(document.querySelectorAll(s));
@@ -34,123 +37,17 @@
 
   // Config
   const PASS_PCT     = 80;
-  const MCQ_CHOICES  = 5;                     // A–E
+  const { generatePaper } = createArithmeticGenerator();
   const LETTERS      = ['A','B','C','D','E'];
 
   // State
   let questions = []; // [{expr, val, options?: number[]}]
-  let remaining = 0;
+  let deadline = 0;
+  let activeMode = null;
+  let activeName = null;
+  let canDownload = false;
   let timerId   = null;
   let finished  = false;
-
-  // ---------- Helpers ----------
-  const randInt = (min, max) => Math.floor(Math.random()*(max-min+1))+min;
-
-  const shuffle = arr => {
-    for (let i = arr.length - 1; i > 0; i--) {
-      const j = Math.floor(Math.random()*(i+1));
-      [arr[i], arr[j]] = [arr[j], arr[i]];
-    }
-    return arr;
-  };
-
-  function makeDivisionPair(){
-    const a = randInt(2, 12);
-    const b = randInt(2, 12);
-    return [a*b, a]; // dividend, divisor → quotient = b
-  }
-
-  function makeExpression(){
-    const pick = randInt(1, 7);
-    let expr = '';
-    let val  = 0;
-
-    const a = randInt(6, 99), b = randInt(2, 25), c = randInt(2, 25), d = randInt(2, 25);
-
-    switch(pick){
-      case 1: expr = `(${a} + ${b}) × ${c}`; val = (a + b) * c; break;
-      case 2: expr = `${a} + ${b} × ${c}`;   val = a + (b * c); break;
-      case 3:{
-        const [, divisor] = makeDivisionPair();
-        let A = a, left = A - b;
-        if (left % divisor !== 0){
-          const rem = ((left % divisor) + divisor) % divisor;
-          let newA = A - rem;
-          if (newA - b <= 0) newA += divisor;
-          A = newA; left = A - b;
-        }
-        expr = `(${A} − ${b}) ÷ ${divisor}`;
-        val  = left / divisor;
-        break;
-      }
-      case 4: expr = `${a} × (${b} + ${c})`; val = a * (b + c); break;
-      case 5: expr = `${a} − ${b} + ${c} × ${d}`; val = a - b + (c * d); break;
-      case 6:{
-        const c2 = Math.max(c, d), d2 = Math.min(c, d);
-        expr = `(${a} + ${b}) × (${c2} − ${d2})`;
-        val  = (a + b) * (c2 - d2);
-        break;
-      }
-      case 7:{
-        const [dividend, divisor] = makeDivisionPair();
-        const z = randInt(2, 50);
-        expr = `(${dividend} ÷ ${divisor}) + ${z}`;
-        val  = (dividend / divisor) + z;
-        break;
-      }
-    }
-    return { expr: expr.replace(/\*/g,'×').replace(/\//g,'÷'), val };
-  }
-
-  // Build 4 distractors + 1 correct; include near-miss/ops traps
-  function buildOptions(correct){
-    const set = new Set([correct]);
-    const offsets = [1,2,3,4,5,6,7,8,9,10,12,15,20,25];
-
-    // one near miss
-    set.add(Math.max(0, correct + (Math.random()<0.5?-1:1)*randInt(1,3)));
-    // one bigger jump
-    set.add(Math.max(0, correct + (Math.random()<0.5?-1:1)*randInt(4,10)));
-    // factor-ish or multiple-ish
-    if (correct > 0){
-      const k = [2,3,4][randInt(0,2)];
-      set.add(correct * k);
-    }
-    // random offset fillers
-    while (set.size < MCQ_CHOICES){
-      const off  = offsets[randInt(0, offsets.length-1)] * (Math.random()<0.5?-1:1);
-      const cand = Math.max(0, correct + off);
-      set.add(cand);
-    }
-
-    // ensure exactly MCQ_CHOICES
-    const arr = [...set];
-    // keep the correct, trim extras if overshot
-    if (arr.length > MCQ_CHOICES){
-      const idx = arr.indexOf(correct);
-      arr.splice(idx,1); // remove correct
-      while (arr.length > (MCQ_CHOICES - 1)) arr.pop();
-      arr.push(correct);
-    }
-    return shuffle(arr);
-  }
-
-  function generatePaper(n, mode){
-    const unique = new Set();
-    questions = [];
-    while (questions.length < n){
-      const {expr, val} = makeExpression();
-      const key = `${expr}=${val}`;
-      if (unique.has(key)) continue;
-      unique.add(key);
-
-      const q = { expr, val };
-      if (mode === 'mcq'){
-        q.options = buildOptions(val);
-      }
-      questions.push(q);
-    }
-  }
 
   function renderQuestions(mode){
     qListEl.innerHTML = '';
@@ -192,28 +89,24 @@
     });
   }
 
+  function setControlsLocked(locked){
+    [nameEl, modeEl, qCountEl, minsEl, startBtn].forEach(el => { el.disabled = locked; });
+  }
+
   function startTimer(mins){
     stopTimer();
-    remaining = Math.max(1, Number(mins)) * 60;
-    tick();
+    deadline = Date.now() + mins * 60_000;
     timerId = setInterval(tick, 1000);
+    tick();
   }
-  function stopTimer(){ if (timerId){ clearInterval(timerId); timerId = null; } }
+  function stopTimer(){ if (timerId !== null){ clearInterval(timerId); timerId = null; } }
 
   function tick(){
-    if (remaining < 0) remaining = 0;
+    const remaining = remainingSeconds(deadline, Date.now());
     const m = Math.floor(remaining/60);
     const s = remaining%60;
     timerEl.textContent = `⏱ ${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}`;
-    if (remaining === 0){
-      stopTimer();
-      if (!finished) {
-        finished = true;
-        mark(modeEl.value);
-      }
-    } else {
-      remaining -= 1;
-    }
+    if (remaining === 0) mark();
   }
 
   function collectUserAnswers(mode){
@@ -232,8 +125,13 @@
     return vals;
   }
 
-  function mark(mode){
+  function mark(){
+    if (finished || !activeMode || questions.length === 0) return;
     finished = true;
+    stopTimer();
+    setControlsLocked(false);
+    submitBtn.disabled = true;
+    const mode = activeMode;
     const ua = collectUserAnswers(mode);
     let correct = 0;
 
@@ -260,17 +158,18 @@
     });
 
     const total = questions.length;
-    const pct   = Math.round((correct / total) * 100);
+    const pct   = scorePercentage(correct, total);
     scoreLine.textContent  = `Score: ${correct} / ${total}  (${pct}%)`;
     detailLine.textContent = (mode === 'mcq')
       ? `Correct option (A–E) is shown under each question.`
       : `Correct integer answer is shown under each question.`;
 
     resultEl.classList.remove('hidden');
-    if (pct >= PASS_PCT) { certUnlock.classList.remove('hidden'); }
+    canDownload = certificateEligible(correct, total, total, PASS_PCT);
+    if (canDownload) { certUnlock.classList.remove('hidden'); }
     else                 { certUnlock.classList.add('hidden'); }
 
-    fillCertificate(nameEl.value || 'Student', pct, correct, total);
+    fillCertificate(activeName, pct, correct, total);
   }
 
   function fillCertificate(name, pct, correct, total){
@@ -282,12 +181,15 @@
   }
 
   function showCertificate(){
+    if (!canDownload) return;
     certSection.classList.remove('hidden');
     certSection.scrollIntoView({ behavior:'smooth', block:'center' });
   }
   function closeCertificate(){ certSection.classList.add('hidden'); }
 
   async function downloadPng(){
+    if (!canDownload) return;
+    const filename = activeName.replace(/\s+/g,'_');
     const xml = new XMLSerializer().serializeToString(certSvg);
     const svgBlob = new Blob([xml], {type: 'image/svg+xml;charset=utf-8'});
     const url = URL.createObjectURL(svgBlob);
@@ -305,36 +207,43 @@
     canvas.toBlob(blob => {
       const a = document.createElement('a');
       a.href = URL.createObjectURL(blob);
-      a.download = `ExamTeq-Certificate-${(nameEl.value||'Student').replace(/\s+/g,'_')}.png`;
+      a.download = `ExamTeq-Certificate-${filename}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       URL.revokeObjectURL(url);
     }, 'image/png');
   }
-  function printCertificate(){ window.print(); }
+  function printCertificate(){ if (canDownload) window.print(); }
 
   // ---------- Events ----------
   startBtn.addEventListener('click', () => {
     const n    = Number(qCountEl.value);
     const mins = Number(minsEl.value);
     const mode = modeEl.value; // 'mcq' | 'fill'
-    if (!Number.isFinite(n) || n <= 0) return;
+    if (activeMode && !finished) return;
+    if (![10, 12, 15, 20].includes(n) || ![5, 7, 10, 12].includes(mins) ||
+        !['mcq', 'fill'].includes(mode)) return;
 
     // reset UI
     resultEl.classList.add('hidden');
     certUnlock.classList.add('hidden');
     certSection.classList.add('hidden');
     finished = false;
+    canDownload = false;
+    activeMode = mode;
+    activeName = nameEl.value || 'Student';
+    submitBtn.disabled = false;
+    setControlsLocked(true);
 
-    generatePaper(n, mode);
+    questions = generatePaper(n, mode);
     renderQuestions(mode);
     quizEl.classList.remove('hidden');
     startTimer(mins);
   });
 
   submitBtn.addEventListener('click', () => {
-    if (finished) return;
-    stopTimer();
-    mark(modeEl.value);
+    if (finished || !activeMode) return;
+    tick(); // refresh the displayed time, including delayed callbacks
+    mark();
   });
 
   restartBtn.addEventListener('click', () => {
@@ -346,6 +255,13 @@
     qListEl.innerHTML = '';
     quizEl.classList.add('hidden');
     finished = false;
+    questions = [];
+    deadline = 0;
+    activeMode = null;
+    activeName = null;
+    canDownload = false;
+    submitBtn.disabled = true;
+    setControlsLocked(false);
   });
 
   showCertBtn.addEventListener('click', showCertificate);

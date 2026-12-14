@@ -1,0 +1,6 @@
+project_id = "examteq"
+
+# Booking enquiries do not require a registered account. The handler requires
+# a verified Turnstile token and a successful database quota reservation.
+[functions.submit-booking]
+verify_jwt = false

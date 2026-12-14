@@ -267,3 +267,20 @@ form button:hover{ box-shadow:0 10px 24px rgba(176,76,59,0.25); transform: trans
 }
 
 /* End of file */
+
+/* Release accessibility and policy pages */
+:focus-visible { outline: 3px solid #1769aa; outline-offset: 3px; }
+.policy-page { padding-top: 1rem; }
+.policy-content { max-width: 780px; padding: 2rem 1rem; }
+.policy-content h2 { margin-top: 1.5rem; }
+.policy-content p { margin: .6rem 0; }
+.policy-links { max-width: 780px; padding: 1rem; }
+@media (max-width: 860px) {
+  body:has(.simple-nav) { padding-top: 0; }
+  .navbar.simple-nav { position: static; flex-wrap: wrap; }
+  .simple-nav .nav-links { position: static; display: flex; flex-direction: row; flex-wrap: wrap; border: 0; box-shadow: none; padding: .25rem; }
+  .nav-links.active { max-height: calc(100vh - 80px); overflow-y: auto; max-width: calc(100vw - 2rem); }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
+}
