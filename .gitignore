@@ -1,0 +1,6 @@
+# Local credentials and Supabase CLI state
+.env
+.env.*
+supabase/.temp/
+supabase/.branches/
+.DS_Store
