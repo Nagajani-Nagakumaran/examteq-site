@@ -70,10 +70,13 @@
     <!-- Left: Form -->
     <section class="card">
       <h3>Send a Message</h3>
-      <form name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="thankyou.html">
+      <form id="contact-form" name="contact" method="POST" data-netlify="true" netlify-honeypot="bot-field" action="thankyou.html">
         <input type="hidden" name="form-name" value="contact" />
         <p style="display:none"><label>Don’t fill this out: <input name="bot-field" /></label></p>
 
+        <p id="contact-status" role="status" aria-live="polite" style="display:none;"></p>
+        <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
+        <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
         <label for="name">Your Name</label>
         <input type="text" id="name" name="name" required />
 
@@ -93,6 +96,7 @@
 
         <button type="submit" class="cta-button" style="margin-top:1rem;">Send Message</button>
         <p class="muted">We typically respond within 1 working day.</p>
+        </fieldset>
       </form>
     </section>
 
@@ -191,5 +195,6 @@
       });
     })();
   </script>
+  <script type="module" src="/js/features/forms-page.mjs"></script>
 </body>
 </html>

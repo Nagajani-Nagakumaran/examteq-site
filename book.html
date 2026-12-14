@@ -91,7 +91,10 @@
         <h2>Teaching Lesson</h2>
         <p class="muted">Weekly tuition. <strong>Year 3–6 only</strong>. Subjects: <strong>English</strong> or <strong>Maths</strong>.</p>
 
-        <form id="form-teaching" name="Teaching Lesson Booking">
+        <form id="form-teaching" name="Teaching Lesson Booking" method="POST">
+          <p id="teaching-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
+          <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
+          <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
           <input type="hidden" name="bookingType" value="teaching" />
           <div class="row">
             <div>
@@ -162,6 +165,7 @@
           <div class="actions">
             <button type="submit" class="cta">Request Teaching Lesson</button>
           </div>
+          </fieldset>
         </form>
       </div>
     </section>
@@ -173,7 +177,10 @@
         <h2>Year 5 Paper Class (11+)</h2>
         <p class="muted"><strong>2 hours</strong> covering <strong>Maths</strong>, <strong>English</strong>, and <strong>Creative Writing</strong>. Slots: <strong>Sat / Mon / Wed / Fri 5–7pm</strong>. Limited places.</p>
 
-        <form id="form-paper" name="Paper Class Booking">
+        <form id="form-paper" name="Paper Class Booking" method="POST">
+          <p id="paper-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
+          <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
+          <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
           <input type="hidden" name="bookingType" value="paper" />
           <input type="hidden" id="paper-class-title" name="classTitle" value="Year 5 Paper Class" />
           <div class="row">
@@ -224,6 +231,7 @@
           <div class="actions">
             <button type="submit" class="cta">Book Paper Class</button>
           </div>
+          </fieldset>
         </form>
       </div>
     </section>
@@ -235,7 +243,10 @@
         <h2>Waiting List</h2>
         <p class="muted">If your Paper Class slot is full, join the waiting list and we’ll contact you when a place opens.</p>
 
-        <form id="form-wait" name="Waiting List">
+        <form id="form-wait" name="Waiting List" method="POST">
+          <p id="wait-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
+          <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
+          <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
           <input type="hidden" name="bookingType" value="waitlist" />
           <div class="row">
             <div>
@@ -285,6 +296,7 @@
           <div class="actions">
             <button type="submit" class="cta">Join Waiting List</button>
           </div>
+          </fieldset>
         </form>
       </div>
     </section>
@@ -443,139 +455,6 @@
     }
   </script>
 
-  <!-- BOOKING: wire forms to Supabase Edge Function -->
-  <script>
-    // Your live function URL
-    const FN_URL = "https://kblzukxjorgdebwrwgzb.supabase.co/functions/v1/submit-booking";
-
-    function showBanner(containerId, text, kind = "success") {
-      const host = document.getElementById(containerId);
-      if (!host) return;
-      const box = document.createElement("div");
-      box.className = `notice ${kind === "error" ? "danger" : "success"}`;
-      box.textContent = text;
-      host.innerHTML = "";
-      host.appendChild(box);
-      host.style.display = "block";
-      host.scrollIntoView({ behavior: "smooth", block: "center" });
-    }
-    function buttonBusy(btn, busy) {
-      if (!btn) return;
-      btn.disabled = !!busy;
-      btn.dataset._origText ??= btn.textContent;
-      btn.textContent = busy ? "Sending…" : btn.dataset._origText;
-    }
-    async function postBooking(payload) {
-      const res = await fetch(FN_URL, {
-        method: "POST",
-        headers: {"Content-Type":"application/json"},
-        body: JSON.stringify(payload)
-      });
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.detail || err.error || "Request failed");
-      }
-      return res.json();
-    }
-
-    // Teaching form
-    (function bindTeaching(){
-      const form = document.getElementById("form-teaching");
-      if (!form) return;
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const btn = form.querySelector("button[type=submit]");
-        buttonBusy(btn, true);
-        try {
-          const data = Object.fromEntries(new FormData(form).entries());
-          const payload = {
-            type: "teaching",
-            student_name: data.student?.trim(),
-            parent_name: data.parent?.trim(),
-            email: data.email?.trim(),
-            phone: data.phone?.trim(),
-            year_group: data.year || "",
-            preferred_slot: `${data.day || ""} ${data.time || ""}`.trim(),
-            notes: [data.notes, data.subject ? `Subject: ${data.subject}` : ""].filter(Boolean).join(" | ")
-          };
-          await postBooking(payload);
-          showBanner("teaching-banner", "Thanks! We’ve received your teaching lesson request. We’ve emailed a confirmation.");
-          form.reset();
-          form.querySelectorAll("select").forEach(s => s.value = "");
-        } catch (err) {
-          console.error(err);
-          showBanner("teaching-banner", "Sorry, something went wrong. Please try again or email info@examteq.com.", "error");
-        } finally {
-          buttonBusy(btn, false);
-        }
-      });
-    })();
-
-    // Paper class form
-    (function bindPaper(){
-      const form = document.getElementById("form-paper");
-      if (!form) return;
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const btn = form.querySelector("button[type=submit]");
-        buttonBusy(btn, true);
-        try {
-          const data = Object.fromEntries(new FormData(form).entries());
-          const payload = {
-            type: "paper_class",
-            student_name: data.student?.trim(),
-            parent_name: data.parent?.trim(),
-            email: data.email?.trim(),
-            phone: data.phone?.trim(),
-            year_group: "Year 5",
-            preferred_slot: `${data.day || ""} ${data.time || ""}`.trim(),
-            notes: data.notes || ""
-          };
-          await postBooking(payload);
-          showBanner("paper-banner", "Thanks! Your Paper Class booking has been received. We’ve emailed a confirmation.");
-          form.reset();
-          form.querySelectorAll("select").forEach(s => s.value = "");
-        } catch (err) {
-          console.error(err);
-          showBanner("paper-banner", "Sorry, something went wrong. Please try again or email info@examteq.com.", "error");
-        } finally {
-          buttonBusy(btn, false);
-        }
-      });
-    })();
-
-    // Waiting list form
-    (function bindWait(){
-      const form = document.getElementById("form-wait");
-      if (!form) return;
-      form.addEventListener("submit", async (e) => {
-        e.preventDefault();
-        const btn = form.querySelector("button[type=submit]");
-        buttonBusy(btn, true);
-        try {
-          const data = Object.fromEntries(new FormData(form).entries());
-          const payload = {
-            type: "waiting_list",
-            student_name: data.student?.trim(),
-            parent_name: data.parent?.trim(),
-            email: data.email?.trim(),
-            phone: data.phone?.trim(),
-            year_group: "Year 5",
-            preferred_slot: `${data.day || ""} ${data.time || ""}`.trim(),
-            notes: data.notes || ""
-          };
-          await postBooking(payload);
-          showBanner("wait-banner", "Thanks! You’ve been added to the waiting list. We’ll contact you when a space opens.");
-          form.reset();
-          form.querySelectorAll("select").forEach(s => s.value = "");
-        } catch (err) {
-          console.error(err);
-          showBanner("wait-banner", "Sorry, something went wrong. Please try again or email info@examteq.com.", "error");
-        } finally {
-          buttonBusy(btn, false);
-        }
-      });
-    })();
-  </script>
+  <script type="module" src="/js/features/forms-page.mjs"></script>
 </body>
 </html>
