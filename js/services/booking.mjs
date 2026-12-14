@@ -1,4 +1,4 @@
-const endpoint = 'https://kblzukxjorgdebwrwgzb.supabase.co/functions/v1/submit-booking';
+const endpoint = 'https://iieibaeihyeowbdtlcyo.supabase.co/functions/v1/submit-booking';
 const types = new Set(['teaching', 'paper_class', 'waiting_list']);
 const days = new Set(['Saturday', 'Monday', 'Wednesday', 'Friday']);
 const years = new Set(['Year 3', 'Year 4', 'Year 5', 'Year 6']);
@@ -37,6 +37,7 @@ export function bookingPayload(type, data) {
 // a timed-out request may already have reached the server.
 export async function sendBooking(payload, { origin, fetcher = globalThis.fetch, timeoutMs = 15000 } = {}) {
   if (!isProductionOrigin(origin)) return 'disabled';
+  if (typeof payload?.turnstile_token !== 'string' || !payload.turnstile_token.trim() || payload.turnstile_token.length > 2048) return 'verification_required';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
@@ -44,7 +45,11 @@ export async function sendBooking(payload, { origin, fetcher = globalThis.fetch,
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(payload), signal: controller.signal
     });
-    if (response.ok) return 'received';
+    if (response.status === 200) {
+      return (await response.json()).code === 'received' ? 'received' : 'unknown';
+    }
+    if (response.status === 429) return 'rate_limited';
+    if (response.status === 403 && (await response.json()).code === 'verification_failed') return 'verification_required';
     return response.status >= 400 && response.status < 500 ? 'rejected' : 'unknown';
   } catch {
     return 'unknown';

@@ -10,7 +10,7 @@ function showStatus(status, message, kind = 'info') {
   status.style.display = 'block';
 }
 
-export function setupBookingForm(form, status, type, origin, submit = payload => sendBooking(payload, { origin }), readData = form => Object.fromEntries(new FormData(form))) {
+export function setupBookingForm(form, status, type, origin, submit = payload => sendBooking(payload, { origin }), readData = form => Object.fromEntries(new FormData(form)), verification) {
   const fields = form.querySelector('fieldset');
   const button = form.querySelector('button[type=submit]');
   const originalLabel = button.textContent;
@@ -28,6 +28,13 @@ export function setupBookingForm(form, status, type, origin, submit = payload =>
       status.scrollIntoView?.({ block: 'nearest' });
       return;
     }
+    const token = verification?.takeToken();
+    if (!token) {
+      showStatus(status, 'Complete the security check before sending, or email info@examteq.com.', 'error');
+      status.scrollIntoView?.({ block: 'nearest' });
+      return;
+    }
+    payload.turnstile_token = token;
     busy = true;
     fields.disabled = true;
     button.textContent = 'Sending…';
@@ -41,12 +48,19 @@ export function setupBookingForm(form, status, type, origin, submit = payload =>
         form.reset();
         form.querySelectorAll('select').forEach(select => { select.value = ''; });
         showStatus(status, message, 'success');
+      } else if (result === 'verification_required') {
+        showStatus(status, 'Security verification failed. Complete a new check and try again.', 'error');
+      } else if (result === 'rate_limited') {
+        showStatus(status, 'Booking requests are temporarily limited. Please email info@examteq.com or try later.', 'error');
+      } else if (result === 'rejected') {
+        showStatus(status, 'Your request was rejected. Check your details or email info@examteq.com.', 'error');
       } else {
         showStatus(status, failureMessage, 'error');
       }
     } catch {
       showStatus(status, failureMessage, 'error');
     } finally {
+      verification.reset();
       fields.disabled = false;
       button.textContent = originalLabel;
       busy = false;

@@ -27,6 +27,8 @@
 
     label { display:block; font-weight:600; margin:.35rem 0 .25rem; }
     input, select, textarea { width:100%; padding:.85rem 1rem; border-radius:10px; border:1px solid #d8dce3; background:#fafbfc; }
+    .booking-verification { margin-top:1rem; max-width:400px; }
+    .booking-verification p { margin:.35rem 0; }
     .actions{ margin-top:1rem; display:flex; gap:.5rem; flex-wrap:wrap; }
     .cta{ background:#0b1e44; color:#fff; border:none; padding:.75rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; }
 
@@ -99,21 +101,21 @@
           <div class="row">
             <div>
               <label for="t-parent">Parent Name</label>
-              <input id="t-parent" name="parent" required />
+              <input id="t-parent" name="parent" maxlength="100" required />
             </div>
             <div>
               <label for="t-email">Email</label>
-              <input id="t-email" name="email" type="email" required />
+              <input id="t-email" name="email" type="email" maxlength="254" required />
             </div>
           </div>
           <div class="row">
             <div>
               <label for="t-phone">Phone Number</label>
-              <input id="t-phone" name="phone" type="tel" inputmode="tel" placeholder="+44…" required />
+              <input id="t-phone" name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+44…" required />
             </div>
             <div>
               <label for="t-student">Student Name</label>
-              <input id="t-student" name="student" required />
+              <input id="t-student" name="student" maxlength="100" required />
             </div>
           </div>
           <div class="row">
@@ -159,8 +161,12 @@
           <div class="row">
             <div>
               <label for="t-notes">Notes (optional)</label>
-              <input id="t-notes" name="notes" />
+              <input id="t-notes" name="notes" maxlength="975" placeholder="General scheduling notes only — no medical details" />
             </div>
+          </div>
+          <div class="booking-verification">
+            <div data-booking-verification></div>
+            <p data-verification-status role="status" aria-live="polite" class="muted"></p>
           </div>
           <div class="actions">
             <button type="submit" class="cta">Request Teaching Lesson</button>
@@ -186,21 +192,21 @@
           <div class="row">
             <div>
               <label for="p-parent">Parent Name</label>
-              <input id="p-parent" name="parent" required />
+              <input id="p-parent" name="parent" maxlength="100" required />
             </div>
             <div>
               <label for="p-email">Email</label>
-              <input id="p-email" name="email" type="email" required />
+              <input id="p-email" name="email" type="email" maxlength="254" required />
             </div>
           </div>
           <div class="row">
             <div>
               <label for="p-phone">Phone Number</label>
-              <input id="p-phone" name="phone" type="tel" inputmode="tel" placeholder="+44…" required />
+              <input id="p-phone" name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+44…" required />
             </div>
             <div>
               <label for="p-student">Student Name</label>
-              <input id="p-student" name="student" required />
+              <input id="p-student" name="student" maxlength="100" required />
             </div>
           </div>
           <div class="row">
@@ -225,8 +231,12 @@
           <div class="row">
             <div>
               <label for="p-notes">Notes (optional)</label>
-              <input id="p-notes" name="notes" placeholder="General scheduling notes only — no medical details" />
+              <input id="p-notes" name="notes" maxlength="975" placeholder="General scheduling notes only — no medical details" />
             </div>
+          </div>
+          <div class="booking-verification">
+            <div data-booking-verification></div>
+            <p data-verification-status role="status" aria-live="polite" class="muted"></p>
           </div>
           <div class="actions">
             <button type="submit" class="cta">Book Paper Class</button>
@@ -251,21 +261,21 @@
           <div class="row">
             <div>
               <label for="w-parent">Parent Name</label>
-              <input id="w-parent" name="parent" required />
+              <input id="w-parent" name="parent" maxlength="100" required />
             </div>
             <div>
               <label for="w-email">Email</label>
-              <input id="w-email" name="email" type="email" required />
+              <input id="w-email" name="email" type="email" maxlength="254" required />
             </div>
           </div>
           <div class="row">
             <div>
               <label for="w-phone">Phone Number</label>
-              <input id="w-phone" name="phone" type="tel" inputmode="tel" placeholder="+44…" required />
+              <input id="w-phone" name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+44…" required />
             </div>
             <div>
               <label for="w-student">Student Name</label>
-              <input id="w-student" name="student" required />
+              <input id="w-student" name="student" maxlength="100" required />
             </div>
           </div>
           <div class="row">
@@ -290,8 +300,12 @@
           <div class="row">
             <div>
               <label for="w-notes">Notes (optional)</label>
-              <input id="w-notes" name="notes" />
+              <input id="w-notes" name="notes" maxlength="975" placeholder="General scheduling notes only — no medical details" />
             </div>
+          </div>
+          <div class="booking-verification">
+            <div data-booking-verification></div>
+            <p data-verification-status role="status" aria-live="polite" class="muted"></p>
           </div>
           <div class="actions">
             <button type="submit" class="cta">Join Waiting List</button>
