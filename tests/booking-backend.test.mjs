@@ -4,7 +4,7 @@ import { bookingPayload } from '../js/services/booking.mjs';
 import { createBookingHandler, validateBooking, bookingEmail } from '../supabase/functions/submit-booking/handler.mjs';
 
 const origin = 'https://examteq.com';
-const form = { student: 'Test Student', parent: 'Test Parent', email: 'test@example.invalid', phone: '01234567890', day: 'Monday', time: '5:00–6:00pm', year: 'Year 4', subject: 'Maths', notes: 'Example' };
+const form = { student: 'Test Student', email: 'test@example.invalid', phone: '01234567890', year: 'Year 4', subject: 'Maths', notes: 'Example' };
 const valid = { ...bookingPayload('teaching', form), turnstile_token: 'synthetic-token' };
 const config = { turnstileSecret: 'fake-secret', resendKey: 'fake-resend', supabaseUrl: 'https://example.invalid', supabaseKey: 'sb_secret_fake' };
 const request = (data = valid, options = {}) => new Request('https://example.invalid/booking', {
@@ -21,25 +21,29 @@ function fixture({ verification = { success: true, hostname: 'examteq.com', acti
   return { calls, handler: createBookingHandler({ ...config, fetcher }), fetcher };
 }
 
-test('backend accepts the existing payload for every supported booking type', () => {
-  for (const type of ['teaching', 'paper_class', 'waiting_list']) {
-    const data = { ...bookingPayload(type, { ...form, time: type === 'teaching' ? form.time : '5:00–7:00pm' }), turnstile_token: 'synthetic-token' };
+test('backend accepts the new enquiry payload for every supported type', () => {
+  for (const type of ['teaching', 'paper_class']) {
+    const data = { ...bookingPayload(type, form), turnstile_token: 'synthetic-token' };
     assert.deepEqual(validateBooking(data), data);
   }
 });
 test('backend rejects invalid fields, control characters, and unexpected recipients', () => {
-  for (const changes of [{ type: 'other' }, { student_name: ' ' }, { parent_name: 'a'.repeat(101) }, { email: 'x\ny@example.invalid' }, { email: 'a@example.invalid,b@example.invalid' }, { phone: 'not a number' }, { year_group: 'Year 7' }, { preferred_slot: 'Sunday 5:00–6:00pm' }, { notes: 'Subject: Science' }, { notes: 'x'.repeat(1001) }, { turnstile_token: '' }, { to: 'attacker@example.invalid' }]) {
+  for (const changes of [{ type: 'other' }, { parent_name: 'Unexpected parent name' }, { student_name: 'a'.repeat(101) }, { student_name: '' }, { email: 'x\ny@example.invalid' }, { email: 'a@example.invalid,b@example.invalid' }, { phone: 'not a number' }, { year_group: 'Year 7' }, { preferred_slot: 'Sunday 5:00–6:00pm' }, { subject: 'Science' }, { notes: 'x'.repeat(1001) }, { turnstile_token: '' }, { to: 'attacker@example.invalid' }]) {
     assert.throws(() => validateBooking({ ...valid, ...changes }));
   }
 });
 test('backend email has fixed recipient and subject; untrusted text is not HTML', () => {
-  const email = bookingEmail({ ...valid, student_name: '<script>example</script>' });
+  const email = bookingEmail({ ...valid, notes: '<script>example</script>' });
   assert.deepEqual(email.to, ['info@examteq.com']);
   assert.equal(email.reply_to, valid.email);
   assert.equal(email.subject, 'ExamTeq enquiry — Teaching lesson');
   assert.match(email.text, /<script>example<\/script>/);
   assert.equal(email.html, undefined);
   assert.ok(!email.text.includes(valid.turnstile_token));
+  assert.doesNotMatch(email.text, /Parent:|Preferred slot:/);
+  assert.match(email.text, /Student: Test Student/);
+  assert.match(email.text, /Parent \/ Guardian Email: test@example.invalid/);
+  assert.match(email.text, /Subject: Maths/);
 });
 test('preflight permits the two exact website origins and no external requests', async () => {
   const { handler, calls } = fixture();
@@ -109,4 +113,26 @@ test('provider exceptions never retry or expose provider details', async () => {
 test('email success requires provider acceptance identifier', async () => {
   const { handler } = fixture({ email: {} });
   assert.equal((await handler(request())).status, 502);
+});
+
+
+test('backend rejects legacy fields and mismatched subjects or years before external calls', async () => {
+  const { handler, calls } = fixture();
+  const both = { ...valid, subject: 'English and Maths' };
+  assert.deepEqual(validateBooking(both), both);
+  for (const changes of [{ parent_name: 'Not collected' }, { preferred_slot: 'Not collected' }, { type: 'paper_class', year_group: 'Year 4', subject: 'Not applicable' }, { type: 'paper_class', year_group: 'Year 5', subject: 'Maths' }]) {
+    assert.equal((await handler(request({ ...valid, ...changes }))).status, 400);
+  }
+  assert.equal(calls.length, 0);
+});
+
+
+test('retired waiting-list submissions are rejected before verification, quota or email', async () => {
+  const { handler, calls } = fixture();
+  const retired = { ...valid, type: 'waiting_list', year_group: 'Year 5', subject: 'Not applicable' };
+  assert.throws(() => validateBooking(retired));
+  const response = await handler(request(retired));
+  assert.equal(response.status, 400);
+  assert.deepEqual(await response.json(), { code: 'invalid_booking' });
+  assert.equal(calls.length, 0);
 });

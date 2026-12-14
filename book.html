@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-  <meta name="description" content="Book a Teaching Lesson, Year 5 Paper Class, or join the Waiting List at ExamTeq." />
-  <title>Book a Session | ExamTeq</title>
+  <meta name="description" content="Enquire about tuition or the Year 5 Paper Class at ExamTeq." />
+  <title>Enquire About Tuition | ExamTeq</title>
 
   <link rel="stylesheet" href="/styles.css" />
 
@@ -23,10 +23,11 @@
     .card { background:#fff; border-radius:14px; box-shadow:0 10px 30px rgba(0,0,0,.06); padding: 1.5rem; }
 
     form .row { display:grid; grid-template-columns:1fr 1fr; gap:.8rem; }
+    form .row > div:only-child { grid-column:1 / -1; }
     @media (max-width:720px){ form .row{ grid-template-columns:1fr; } }
 
     label { display:block; font-weight:600; margin:.35rem 0 .25rem; }
-    input, select, textarea { width:100%; padding:.85rem 1rem; border-radius:10px; border:1px solid #d8dce3; background:#fafbfc; }
+    input, select, textarea { box-sizing:border-box; width:100%; padding:.85rem 1rem; border-radius:10px; border:1px solid #d8dce3; background:#fafbfc; }
     .booking-verification { margin-top:1rem; max-width:400px; }
     .booking-verification p { margin:.35rem 0; }
     .actions{ margin-top:1rem; display:flex; gap:.5rem; flex-wrap:wrap; }
@@ -34,6 +35,7 @@
 
     .muted { font-size:.95rem; opacity:.9; }
     .notice{ background:#eef6ff; border:1px solid #d8e7ff; color:#0b1e44; border-radius:12px; padding:.8rem 1rem; margin:0 0 1rem; }
+    form > .notice { margin:0; }
     .danger{ background:#fff2f2; border:1px solid #ffd1d1; color:#6d1a1a; }
     .success{ background:#f2fff7; border:1px solid #c7f1d8; color:#0c4b2a; }
   </style>
@@ -66,42 +68,39 @@
 
         <li role="none"><a role="menuitem" class="nav-link" href="/contact.html">Contact</a></li>
         <li role="none"><a role="menuitem" class="nav-link" href="/login.html">Login</a></li>
-        <li role="none"><a role="menuitem" class="cta-button nav-cta" href="/book.html" aria-current="page">Book a Session</a></li>
+        <li role="none"><a role="menuitem" class="cta-button nav-cta" href="/book.html" aria-current="page">Enquire About Tuition</a></li>
       </ul>
     </nav>
   </header>
 
   <!-- Hero -->
   <section class="page-hero page-container">
-    <h1>Book a Session</h1>
-    <p class="muted">Choose a <strong>Teaching Lesson</strong>, the <strong>Year 5 Paper Class</strong>, or join the <strong>Waiting List</strong>.</p>
+    <h1>Enquire About Tuition</h1>
+    <p class="muted">Tell us what you are interested in. We will contact you to discuss your child’s tuition requirements and availability privately.</p>
   </section>
 
   <!-- Content -->
   <main class="page-container">
     <!-- Tabs -->
-    <div class="tabs" role="tablist" aria-label="Booking type">
+    <p class="notice">An enquiry does not guarantee a place. We will discuss availability and lesson arrangements privately before offering enrolment.</p>
+    <div class="tabs" role="tablist" aria-label="Enquiry type">
       <button class="tab-btn" role="tab" id="tab-teaching" aria-controls="panel-teaching" aria-selected="true">Teaching Lesson</button>
       <button class="tab-btn" role="tab" id="tab-paper" aria-controls="panel-paper" aria-selected="false">Year 5 Paper Class</button>
-      <button class="tab-btn" role="tab" id="tab-wait" aria-controls="panel-wait" aria-selected="false">Waiting List</button>
     </div>
 
     <!-- Teaching Lesson -->
     <section id="panel-teaching" class="panel active" role="tabpanel" aria-labelledby="tab-teaching">
-      <div id="teaching-banner" class="notice" style="display:none;"></div>
       <div class="card">
         <h2>Teaching Lesson</h2>
-        <p class="muted">Weekly tuition. <strong>Year 3–6 only</strong>. Subjects: <strong>English</strong> or <strong>Maths</strong>.</p>
+        <p class="muted">Weekly tuition. <strong>Year 3–6 only</strong>. Subjects: <strong>English</strong>, <strong>Maths</strong>, or both.</p>
 
-        <form id="form-teaching" name="Teaching Lesson Booking" method="POST">
-          <p id="teaching-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
+        <form id="form-teaching" name="Teaching Lesson Enquiry" method="POST">
           <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
           <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
-          <input type="hidden" name="bookingType" value="teaching" />
           <div class="row">
             <div>
-              <label for="t-parent">Parent Name</label>
-              <input id="t-parent" name="parent" maxlength="100" required />
+              <label for="t-student">Student Name</label>
+              <input id="t-student" name="student" maxlength="100" required />
             </div>
             <div>
               <label for="t-email">Email</label>
@@ -113,14 +112,10 @@
               <label for="t-phone">Phone Number</label>
               <input id="t-phone" name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+44…" required />
             </div>
-            <div>
-              <label for="t-student">Student Name</label>
-              <input id="t-student" name="student" maxlength="100" required />
-            </div>
           </div>
           <div class="row">
             <div>
-              <label for="t-year">Year Group (Y3–Y6)</label>
+              <label for="t-year">Year Group</label>
               <select id="t-year" name="year" required>
                 <option value="">Select…</option>
                 <option>Year 3</option>
@@ -135,33 +130,14 @@
                 <option value="">Select…</option>
                 <option>English</option>
                 <option>Maths</option>
-              </select>
-            </div>
-          </div>
-          <div class="row">
-            <div>
-              <label for="t-day">Preferred Day</label>
-              <select id="t-day" name="day" required>
-                <option value="">Select…</option>
-                <option>Saturday</option>
-                <option>Monday</option>
-                <option>Wednesday</option>
-                <option>Friday</option>
-              </select>
-            </div>
-            <div>
-              <label for="t-time">Preferred Time</label>
-              <select id="t-time" name="time" required>
-                <option value="">Select…</option>
-                <option>5:00–6:00pm</option>
-                <option>6:00–7:00pm</option>
+                <option>English and Maths</option>
               </select>
             </div>
           </div>
           <div class="row">
             <div>
               <label for="t-notes">Notes (optional)</label>
-              <input id="t-notes" name="notes" maxlength="975" placeholder="General scheduling notes only — no medical details" />
+              <textarea id="t-notes" name="notes" maxlength="1000" rows="3" placeholder="Please let us know about any tuition requirements."></textarea>
             </div>
           </div>
           <div class="booking-verification">
@@ -169,30 +145,27 @@
             <p data-verification-status role="status" aria-live="polite" class="muted"></p>
           </div>
           <div class="actions">
-            <button type="submit" class="cta">Request Teaching Lesson</button>
+            <button type="submit" class="cta">Submit Enquiry</button>
           </div>
           </fieldset>
+          <p id="teaching-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
         </form>
       </div>
     </section>
 
     <!-- Paper Class -->
     <section id="panel-paper" class="panel" role="tabpanel" aria-labelledby="tab-paper">
-      <div id="paper-banner" class="notice" style="display:none;"></div>
       <div class="card">
         <h2>Year 5 Paper Class (11+)</h2>
-        <p class="muted"><strong>2 hours</strong> covering <strong>Maths</strong>, <strong>English</strong>, and <strong>Creative Writing</strong>. Slots: <strong>Sat / Mon / Wed / Fri 5–7pm</strong>. Limited places.</p>
+        <p class="muted"><strong>2 hours</strong> covering <strong>Maths</strong>, <strong>English</strong>, and <strong>Creative Writing</strong>. Class arrangements are discussed privately.</p>
 
-        <form id="form-paper" name="Paper Class Booking" method="POST">
-          <p id="paper-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
+        <form id="form-paper" name="Paper Class Enquiry" method="POST">
           <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
           <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
-          <input type="hidden" name="bookingType" value="paper" />
-          <input type="hidden" id="paper-class-title" name="classTitle" value="Year 5 Paper Class" />
           <div class="row">
             <div>
-              <label for="p-parent">Parent Name</label>
-              <input id="p-parent" name="parent" maxlength="100" required />
+              <label for="p-student">Student Name</label>
+              <input id="p-student" name="student" maxlength="100" required />
             </div>
             <div>
               <label for="p-email">Email</label>
@@ -204,34 +177,11 @@
               <label for="p-phone">Phone Number</label>
               <input id="p-phone" name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+44…" required />
             </div>
-            <div>
-              <label for="p-student">Student Name</label>
-              <input id="p-student" name="student" maxlength="100" required />
-            </div>
-          </div>
-          <div class="row">
-            <div>
-              <label for="p-day">Choose Day</label>
-              <select id="p-day" name="day" required>
-                <option value="">Select…</option>
-                <option>Saturday</option>
-                <option>Monday</option>
-                <option>Wednesday</option>
-                <option>Friday</option>
-              </select>
-            </div>
-            <div>
-              <label for="p-time">Time (fixed)</label>
-              <select id="p-time" name="time" required>
-                <option value="">Select…</option>
-                <option>5:00–7:00pm</option>
-              </select>
-            </div>
           </div>
           <div class="row">
             <div>
               <label for="p-notes">Notes (optional)</label>
-              <input id="p-notes" name="notes" maxlength="975" placeholder="General scheduling notes only — no medical details" />
+              <textarea id="p-notes" name="notes" maxlength="1000" rows="3" placeholder="Please let us know about any tuition requirements."></textarea>
             </div>
           </div>
           <div class="booking-verification">
@@ -239,81 +189,14 @@
             <p data-verification-status role="status" aria-live="polite" class="muted"></p>
           </div>
           <div class="actions">
-            <button type="submit" class="cta">Book Paper Class</button>
+            <button type="submit" class="cta">Submit Enquiry</button>
           </div>
           </fieldset>
+          <p id="paper-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
         </form>
       </div>
     </section>
 
-    <!-- Waiting List -->
-    <section id="panel-wait" class="panel" role="tabpanel" aria-labelledby="tab-wait">
-      <div id="wait-banner" class="notice" style="display:none;"></div>
-      <div class="card">
-        <h2>Waiting List</h2>
-        <p class="muted">If your Paper Class slot is full, join the waiting list and we’ll contact you when a place opens.</p>
-
-        <form id="form-wait" name="Waiting List" method="POST">
-          <p id="wait-status" class="notice" role="status" aria-live="polite" style="display:none;"></p>
-          <noscript><p>Enable JavaScript to submit this form, or email info@examteq.com.</p></noscript>
-          <fieldset disabled style="border:0; padding:0; margin:0; min-width:0;">
-          <input type="hidden" name="bookingType" value="waitlist" />
-          <div class="row">
-            <div>
-              <label for="w-parent">Parent Name</label>
-              <input id="w-parent" name="parent" maxlength="100" required />
-            </div>
-            <div>
-              <label for="w-email">Email</label>
-              <input id="w-email" name="email" type="email" maxlength="254" required />
-            </div>
-          </div>
-          <div class="row">
-            <div>
-              <label for="w-phone">Phone Number</label>
-              <input id="w-phone" name="phone" maxlength="40" type="tel" inputmode="tel" placeholder="+44…" required />
-            </div>
-            <div>
-              <label for="w-student">Student Name</label>
-              <input id="w-student" name="student" maxlength="100" required />
-            </div>
-          </div>
-          <div class="row">
-            <div>
-              <label for="w-day">Preferred Day</label>
-              <select id="w-day" name="day" required>
-                <option value="">Select…</option>
-                <option>Saturday</option>
-                <option>Monday</option>
-                <option>Wednesday</option>
-                <option>Friday</option>
-              </select>
-            </div>
-            <div>
-              <label for="w-time">Preferred Time</label>
-              <select id="w-time" name="time" required>
-                <option value="">Select…</option>
-                <option>5:00–7:00pm</option>
-              </select>
-            </div>
-          </div>
-          <div class="row">
-            <div>
-              <label for="w-notes">Notes (optional)</label>
-              <input id="w-notes" name="notes" maxlength="975" placeholder="General scheduling notes only — no medical details" />
-            </div>
-          </div>
-          <div class="booking-verification">
-            <div data-booking-verification></div>
-            <p data-verification-status role="status" aria-live="polite" class="muted"></p>
-          </div>
-          <div class="actions">
-            <button type="submit" class="cta">Join Waiting List</button>
-          </div>
-          </fieldset>
-        </form>
-      </div>
-    </section>
   </main>
 
   <!-- FOOTER -->
@@ -343,7 +226,7 @@
       <nav class="footer-col footer-links" aria-label="Footer">
         <h3>Quick Links</h3>
         <ul>
-          <li><a href="/book.html">Book a Trial</a></li>
+          <li><a href="/book.html">Enquire About Tuition</a></li>
           <li><a href="/mock-exams.html">Mock Exams</a></li>
           <li><a href="/resources.html">Resources</a></li>
           <li><a href="/contact.html">Contact</a></li>
@@ -401,8 +284,7 @@
 
     const tabs = [
       {btn:'#tab-teaching', panel:'#panel-teaching', key:'teaching'},
-      {btn:'#tab-paper',    panel:'#panel-paper',    key:'paper'},
-      {btn:'#tab-wait',     panel:'#panel-wait',     key:'waitlist'}
+      {btn:'#tab-paper',    panel:'#panel-paper',    key:'paper'}
     ];
 
     function activateTabByKey(key){
@@ -425,47 +307,18 @@
 
     const params = new URLSearchParams(location.search);
     const rawType = (params.get('type')||'').toLowerCase();
-    const cls  = (params.get('class') || params.get('classTitle') || '').toLowerCase();
+    const cls = (params.get('class') || params.get('classTitle') || '').toLowerCase();
+    const subject = (params.get('subject') || '').toLowerCase();
     const wait = (params.get('waitlist')||'').toLowerCase()==='true';
 
     let type = 'teaching';
-    if (['teaching','paper','waitlist'].includes(rawType)) type = rawType;
-    else if (wait) type = 'waitlist';
-    else if (/\bpaper\s*class\b/i.test(cls)) type = 'paper';
+    // Old enquiry links continue to open the paper class, not a separate waiting list.
+    if (wait || rawType === 'waitlist' || rawType === 'paper' || /\bpaper\s*class\b/i.test(cls || subject)) type = 'paper';
     activateTabByKey(type);
-
-    const day  = params.get('day')  || '';
-    const time = params.get('time') || '';
-    const title= params.get('class')|| '';
-
-    if(type==='teaching'){
-      if(day)  document.getElementById('t-day').value = day;
-      if(time) document.getElementById('t-time').value = time;
-      const b = document.getElementById('teaching-banner');
-      if (b){ b.textContent='Booking a Teaching Lesson'; b.style.display='block'; }
-    }
-
-    if(type==='paper'){
-      if(day)  document.getElementById('p-day').value = day;
-      document.getElementById('p-time').value = '5:00–7:00pm';
-      if(title) document.getElementById('paper-class-title').value = title;
-      const b = document.getElementById('paper-banner');
-      if (b){ b.textContent=`Booking Year 5 Paper Class: ${day||'Choose a day'} • 5–7pm`; b.style.display='block'; }
-
-      if(params.get('waitlist')==='true'){
-        activateTabByKey('waitlist');
-        if(day)  document.getElementById('w-day').value = day;
-        document.getElementById('w-time').value = '5:00–7:00pm';
-        const wb = document.getElementById('wait-banner');
-        if(wb){ wb.innerHTML = '<strong>Selected slot is full.</strong> Please join the waiting list.'; wb.style.display='block'; }
-      }
-    }
-
-    if(type==='waitlist'){
-      if(day)  document.getElementById('w-day').value = day;
-      document.getElementById('w-time').value = '5:00–7:00pm';
-      const wb = document.getElementById('wait-banner');
-      if (wb){ wb.textContent='Join the Waiting List for Year 5 Paper Class'; wb.style.display='block'; }
+    if (type === 'teaching') {
+      const choices = { 'ks2 english mastery': 'English', 'ks2 maths mastery': 'Maths',
+        'english': 'English', 'maths': 'Maths', 'english and maths': 'English and Maths' };
+      if (Object.hasOwn(choices, subject)) document.getElementById('t-subject').value = choices[subject];
     }
   </script>
 

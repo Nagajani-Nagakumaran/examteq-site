@@ -2,32 +2,29 @@ import { isProductionOrigin, SUPABASE_URL } from './site-config.mjs';
 
 export { isProductionOrigin };
 const endpoint = `${SUPABASE_URL}/functions/v1/submit-booking`;
-const types = new Set(['teaching', 'paper_class', 'waiting_list']);
-const days = new Set(['Saturday', 'Monday', 'Wednesday', 'Friday']);
+const types = new Set(['teaching', 'paper_class']);
 const years = new Set(['Year 3', 'Year 4', 'Year 5', 'Year 6']);
-const subjects = new Set(['English', 'Maths']);
-const teachingTimes = new Set(['5:00–6:00pm', '6:00–7:00pm']);
+const subjects = new Set(['English', 'Maths', 'English and Maths']);
 const clean = value => typeof value === 'string' ? value.trim() : '';
+const singleLine = value => !/[\x00-\x1f\x7f]/.test(value);
+const emailPattern = /^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/;
 
 export function bookingPayload(type, data) {
-  if (!types.has(type)) throw new Error('Invalid booking type.');
+  if (!types.has(type)) throw new Error('Invalid enquiry type.');
   const teaching = type === 'teaching';
-  const student = clean(data.student), parent = clean(data.parent);
-  const email = clean(data.email), phone = clean(data.phone);
-  if (!student || !parent || !/^[^\s@]+@[^\s@]+$/.test(email) || !phone) {
-    throw new Error('Enter the required names, email address and phone number.');
-  }
-  if (!days.has(data.day) || !(teaching ? teachingTimes.has(data.time) : data.time === '5:00–7:00pm')) {
-    throw new Error('Select an available day and time.');
+  const student = clean(data.student), email = clean(data.email), phone = clean(data.phone);
+  const notes = clean(data.notes).replace(/\r\n|\r|\n/g, ' ');
+  if (!student || student.length > 100 || !singleLine(student) || email.length > 254 || !emailPattern.test(email) || phone.length > 40 || !/^\+?[\d ().-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15) {
+    throw new Error('Enter the student’s name and a valid parent or guardian email address and phone number.');
   }
   if (teaching && (!years.has(data.year) || !subjects.has(data.subject))) {
     throw new Error('Select a year group and subject.');
   }
+  if (notes.length > 1000 || !singleLine(notes)) throw new Error('Please use up to 1,000 characters in your notes, without unsupported characters.');
   return {
-    type, student_name: student, parent_name: parent, email, phone,
+    type, student_name: student, email, phone,
     year_group: teaching ? data.year : 'Year 5',
-    preferred_slot: `${data.day} ${data.time}`,
-    notes: [clean(data.notes), teaching ? `Subject: ${data.subject}` : ''].filter(Boolean).join(' | ')
+    subject: teaching ? data.subject : 'Not applicable', notes
   };
 }
 

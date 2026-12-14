@@ -16,10 +16,15 @@ export function setupBookingForm(form, status, type, origin, submit = payload =>
   const originalLabel = button.textContent;
   const enabled = isProductionOrigin(origin);
   let busy = false;
+  // Handle invalid input explicitly so the user always receives visible feedback.
+  form.noValidate = true;
   form.addEventListener('submit', async event => {
     event.preventDefault();
     if (!enabled || busy) return;
-    if (!form.reportValidity()) return;
+    if (!form.reportValidity()) {
+      showStatus(status, 'Please complete all required fields and check your email address.', 'error');
+      return;
+    }
     let payload;
     try {
       payload = bookingPayload(type, readData(form));
@@ -30,7 +35,7 @@ export function setupBookingForm(form, status, type, origin, submit = payload =>
     }
     const token = verification?.takeToken();
     if (!token) {
-      showStatus(status, 'Complete the security check before sending, or email info@examteq.com.', 'error');
+      showStatus(status, 'Please complete verification before submitting.', 'error');
       status.scrollIntoView?.({ block: 'nearest' });
       return;
     }
@@ -38,20 +43,18 @@ export function setupBookingForm(form, status, type, origin, submit = payload =>
     busy = true;
     fields.disabled = true;
     button.textContent = 'Sending…';
-    showStatus(status, 'Sending your request…');
+    showStatus(status, 'Sending your enquiry…');
     try {
       const result = await submit(payload);
       if (result === 'received') {
-        const message = type === 'waiting_list'
-          ? 'Thanks! Your waiting-list request has been received. We’ll contact you when a space opens.'
-          : 'Thanks! Your booking request has been received.';
+        const message = 'Thanks! Your enquiry has been received. We will contact you to discuss tuition and availability. This is not a confirmed place.';
         form.reset();
         form.querySelectorAll('select').forEach(select => { select.value = ''; });
         showStatus(status, message, 'success');
       } else if (result === 'verification_required') {
         showStatus(status, 'Security verification failed. Complete a new check and try again.', 'error');
       } else if (result === 'rate_limited') {
-        showStatus(status, 'Booking requests are temporarily limited. Please email info@examteq.com or try later.', 'error');
+        showStatus(status, 'Enquiries are temporarily limited. Please email info@examteq.com or try later.', 'error');
       } else if (result === 'rejected') {
         showStatus(status, 'Your request was rejected. Check your details or email info@examteq.com.', 'error');
       } else {

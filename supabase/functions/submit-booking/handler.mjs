@@ -1,7 +1,6 @@
 const origins = new Set(['https://examteq.com', 'https://www.examteq.com']);
-const labels = new Map([['teaching', 'Teaching lesson'], ['paper_class', 'Year 5 paper class'], ['waiting_list', 'Waiting list']]);
-const days = ['Saturday', 'Monday', 'Wednesday', 'Friday'];
-const fields = ['type', 'student_name', 'parent_name', 'email', 'phone', 'year_group', 'preferred_slot', 'notes', 'turnstile_token'];
+const labels = new Map([['teaching', 'Teaching lesson'], ['paper_class', 'Year 5 paper class']]);
+const fields = ['type', 'student_name', 'email', 'phone', 'year_group', 'subject', 'notes', 'turnstile_token'];
 const maxBody = 8192;
 const oversized = Symbol('oversized');
 const clean = (value, limit, required = true) => {
@@ -15,17 +14,15 @@ export function validateBooking(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input) || Object.keys(input).some(key => !fields.includes(key))) throw new Error('invalid');
   const type = clean(input.type, 20);
   if (!labels.has(type)) throw new Error('invalid');
-  const student_name = clean(input.student_name, 100), parent_name = clean(input.parent_name, 100);
+  const student_name = clean(input.student_name, 100);
   const email = clean(input.email, 254), phone = clean(input.phone, 40);
   if (!/^[A-Za-z0-9.!#$%&'*+/=?^_`{|}~-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$/.test(email) || !/^\+?[\d ().-]+$/.test(phone) || phone.replace(/\D/g, '').length < 7 || phone.replace(/\D/g, '').length > 15) throw new Error('invalid');
-  const year_group = clean(input.year_group, 12), preferred_slot = clean(input.preferred_slot, 40);
+  const year_group = clean(input.year_group, 12), subject = clean(input.subject, 30);
   const teaching = type === 'teaching';
-  const times = teaching ? ['5:00–6:00pm', '6:00–7:00pm'] : ['5:00–7:00pm'];
-  if (!(teaching ? ['Year 3', 'Year 4', 'Year 5', 'Year 6'] : ['Year 5']).includes(year_group) || !days.some(day => times.some(time => preferred_slot === `${day} ${time}`))) throw new Error('invalid');
+  if (!(teaching ? ['Year 3', 'Year 4', 'Year 5', 'Year 6'] : ['Year 5']).includes(year_group) || !(teaching ? ['English', 'Maths', 'English and Maths'] : ['Not applicable']).includes(subject)) throw new Error('invalid');
   const notes = clean(input.notes, 1000, false);
-  if (teaching && !/(?:^| \| )Subject: (English|Maths)$/.test(notes)) throw new Error('invalid');
   const turnstile_token = clean(input.turnstile_token, 2048);
-  return { type, student_name, parent_name, email, phone, year_group, preferred_slot, notes, turnstile_token };
+  return { type, student_name, email, phone, year_group, subject, notes, turnstile_token };
 }
 
 async function readBody(request) {
@@ -49,14 +46,14 @@ async function readBody(request) {
 
 export function bookingEmail(data) {
   return {
-    from: 'ExamTeq Bookings <no-reply@examteq.com>',
+    from: 'ExamTeq Enquiries <no-reply@examteq.com>',
     to: ['info@examteq.com'],
     reply_to: data.email,
     subject: `ExamTeq enquiry — ${labels.get(data.type)}`,
     text: [
-      `Booking type: ${labels.get(data.type)}`, `Parent: ${data.parent_name}`,
-      `Email: ${data.email}`, `Phone: ${data.phone}`, `Student: ${data.student_name}`,
-      `Year group: ${data.year_group}`, `Preferred slot: ${data.preferred_slot}`,
+      `Enquiry type: ${labels.get(data.type)}`, `Student: ${data.student_name}`,
+      `Parent / Guardian Email: ${data.email}`, `Parent / Guardian Phone: ${data.phone}`,
+      `Year group: ${data.year_group}`, ...(data.type === 'teaching' ? [`Subject: ${data.subject}`] : []),
       `Notes: ${data.notes || 'None'}`,
     ].join('\n'),
   };

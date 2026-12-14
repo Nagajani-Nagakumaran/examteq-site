@@ -3,7 +3,7 @@ import { isProductionOrigin } from '../services/booking.mjs';
 import { createVerification } from '../services/turnstile.mjs';
 
 const verifications = [];
-for (const [id, type] of [['teaching', 'teaching'], ['paper', 'paper_class'], ['wait', 'waiting_list']]) {
+for (const [id, type] of [['teaching', 'teaching'], ['paper', 'paper_class']]) {
   const form = document.getElementById(`form-${id}`);
   if (!form) continue;
   const verification = createVerification(form.querySelector('[data-booking-verification]'), form.querySelector('[data-verification-status]'));
