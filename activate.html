@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="robots" content="noindex, nofollow" />
+  <meta name="referrer" content="no-referrer" />
+  <title>Activate your account | ExamTeq</title>
+  <link rel="stylesheet" href="/styles.css" />
+  <style>
+    .form-section { max-width:520px; margin:0 auto; padding:2rem 1rem; }
+    .cta-button { background:#0b1e44; color:#fff; border:none; padding:.7rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; }
+    [hidden] { display:none !important; }
+    #invitationError { color:#b91c1c; }
+    #invitationError:empty, #invitationStatus:empty { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
+  </style>
+  <script type="module" src="/js/features/invitation-page.mjs"></script>
+</head>
+<body>
+  <main class="form-section">
+    <h1>Activate your ExamTeq account</h1>
+    <p>Welcome to ExamTeq. Choose a password to finish setting up your invited account.</p>
+    <form id="invitationForm" method="post" hidden>
+      <label for="newPassword">New password</label>
+      <input id="newPassword" type="password" autocomplete="new-password" minlength="8" required />
+      <label for="confirmPassword">Confirm password</label>
+      <input id="confirmPassword" type="password" autocomplete="new-password" minlength="8" required />
+      <button class="cta-button" id="invitationSubmit" type="submit" disabled>Create password</button>
+    </form>
+    <p id="invitationStatus" role="status">Checking your invitation…</p>
+    <p id="invitationError" role="alert"></p>
+    <p><a href="/login.html">Go to Member Login</a></p>
+    <p>Need help? <a href="mailto:info@examteq.com">Contact ExamTeq</a>.</p>
+  </main>
+</body>
+</html>
