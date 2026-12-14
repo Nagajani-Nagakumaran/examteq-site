@@ -10,7 +10,10 @@
     .form-section { max-width: 520px; margin: 0 auto; padding: 2rem 1rem; }
     .cta-button { background:#0b1e44; color:#fff; border:none; padding:.7rem 1rem; border-radius:10px; font-weight:700; cursor:pointer; }
     .muted{opacity:.85}
-      [hidden] { display: none !important; }
+    [hidden] { display: none !important; }
+    #authStatus:empty, #error:empty, #ok:empty {
+      position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); margin:0 !important;
+    }
   </style>
 
   <script type="module" src="/js/features/auth-page.mjs" data-auth-page="login"></script>
@@ -34,8 +37,8 @@
       <div id="ok" role="status" style="color:#047857; font-size:.95rem; margin:.5rem 0;"></div>
 
       <button disabled id="authSubmit" type="submit" class="cta-button">Login</button>
-      <button disabled id="resetPassword" class="cta-button" type="button" style="background:#6b7280;margin-left:.5rem;">Forgot password?</button>
-      <button disabled id="resendVerification" class="cta-button" type="button" style="background:#6b7280;margin-top:.5rem;">Resend verification email</button>
+      <button disabled id="resetPassword" class="cta-button" type="button" style="background:#6b7280;">Forgot password?</button>
+      <button hidden disabled id="resendVerification" class="cta-button" type="button" style="background:#6b7280;">Resend verification email</button>
     </form>
 
     <form id="recoveryForm" hidden>

@@ -6,7 +6,16 @@ export function setupAccountPage(document, service, navigate, mode) {
   const reset = $('resetPassword'), resend = $('resendVerification');
   const controls = [submit, reset, resend].filter(Boolean);
   let busy = false, registered = false, recovering = false, requestingReset = false;
-  const sync = () => controls.forEach(button => { button.disabled = busy || recovering || (registered && button === submit); });
+  let verificationEmail = null;
+  const canResend = () => mode === 'login' && !requestingReset && !recovering
+    && verificationEmail !== null && email.value.trim() === verificationEmail;
+  const sync = () => {
+    controls.forEach(button => { button.disabled = busy || recovering || (registered && button === submit); });
+    if (mode === 'login' && resend) {
+      resend.hidden = !canResend();
+      resend.disabled = busy || !canResend();
+    }
+  };
   const clear = () => { error.textContent = ''; ok.textContent = ''; };
   function showResetRequest(show, focus = true) {
     requestingReset = show;
@@ -14,7 +23,8 @@ export function setupAccountPage(document, service, navigate, mode) {
     password.value = '';
     password.hidden = show; password.disabled = show; password.required = !show;
     $('passwordLabel').hidden = show;
-    resend.hidden = show;
+    verificationEmail = null;
+    sync();
     $('signupPrompt').hidden = show;
     $('authTitle').textContent = show ? 'Reset your password' : 'Member Login';
     $('authIntro').textContent = show
@@ -44,30 +54,45 @@ export function setupAccountPage(document, service, navigate, mode) {
       });
     }
     if (!form.reportValidity()) return;
+    const submittedEmail = email.value.trim();
+    verificationEmail = null;
     return run(async () => {
       const result = mode === 'signup'
-        ? await service.register(email.value, $('password').value)
-        : await service.login(email.value, $('password').value);
+        ? await service.register(submittedEmail, $('password').value)
+        : await service.login(submittedEmail, $('password').value);
       if (recovering) return;
       if (result === 'verified') navigate('/members.html');
       else if (result === 'pending') {
         registered = true;
         ok.textContent = 'If registration is available, check your inbox for a verification link.';
-      } else if (result === 'unverified') error.textContent = 'Please verify your email before logging in. You can resend the verification email below.';
+      } else if (result === 'unverified') {
+        if (mode === 'login' && submittedEmail && email.value.trim() === submittedEmail) {
+          verificationEmail = submittedEmail;
+          error.textContent = 'Please verify your email before logging in. You can resend the verification email below.';
+        } else error.textContent = 'Please verify your email before logging in.';
+      }
       else error.textContent = mode === 'signup' ? 'Unable to register. Check your details and try again.' : 'Unable to log in. Check your credentials and try again.';
     });
   });
   function emailAction(button, action, success) {
     button?.addEventListener('click', () => {
-      if (!email.reportValidity()) return;
+      if (busy || recovering || (mode === 'login' && !canResend()) || !email.reportValidity()) return;
+      const submittedEmail = email.value.trim();
       return run(async () => {
-        if (await action(email.value)) ok.textContent = success;
+        const sent = await action(submittedEmail);
+        if (recovering || (mode === 'login' && !canResend())) return;
+        if (sent) ok.textContent = success;
         else error.textContent = 'Unable to process the request. Please try again later.';
       });
     });
   }
   emailAction(resend, service.resend, 'If verification is required, check your inbox for a confirmation link.');
   if (mode === 'login') {
+    email.addEventListener('input', () => {
+      if (verificationEmail !== null && email.value.trim() !== verificationEmail) {
+        verificationEmail = null; clear(); sync();
+      }
+    });
     reset.addEventListener('click', () => {
       if (busy || recovering) return;
       showResetRequest(!requestingReset);

@@ -155,7 +155,7 @@ test('forgot password shows only the email and returning restores login without 
   get('resetPassword').handlers.click();
   assert.equal(get('password').hidden, false); assert.equal(get('password').disabled, false);
   assert.equal(get('password').required, true); assert.equal(get('passwordLabel').hidden, false);
-  assert.equal(get('resendVerification').hidden, false); assert.equal(get('signupPrompt').hidden, false);
+  assert.equal(get('resendVerification').hidden, true); assert.equal(get('signupPrompt').hidden, false);
   assert.equal(get('email').value, verified.email); assert.equal(get('ok').textContent, '');
   assert.equal(get('authSubmit').textContent, 'Login'); assert.equal(get('password').focused, true);
   await get('authForm').handlers.submit(event); assert.equal(loginCalls, 1);
@@ -166,7 +166,11 @@ test('reset request blocks duplicate submissions and mode switching while pendin
   setupAccountPage(document, { subscribe() {}, requestRecovery: () => {
     calls++; return new Promise(resolve => { finish = resolve; });
   } }, () => {}, 'login');
+  assert.equal(get('email').value, '');
   get('resetPassword').handlers.click();
+  assert.equal(get('authSubmit').textContent, 'Send reset link');
+  assert.equal(get('password').hidden, true);
+  assert.equal(calls, 0);
   const first = get('authForm').handlers.submit(event);
   assert.equal(get('authSubmit').disabled, true); assert.equal(get('resetPassword').disabled, true);
   get('resetPassword').handlers.click(); await get('authForm').handlers.submit(event);
@@ -177,6 +181,36 @@ test('reset request blocks duplicate submissions and mode switching while pendin
   const retry = get('authForm').handlers.submit(event); finish(true); await retry;
   assert.equal(calls, 2); assert.equal(get('error').textContent, '');
   assert.match(get('ok').textContent, /If an account exists/);
+});
+
+test('verification resend is hidden initially and only available for the submitted unverified email', async () => {
+  const { get, document } = dom(); let result = 'unverified'; const sent = [];
+  setupAccountPage(document, { subscribe() {}, login: async () => result,
+    resend: async email => { sent.push(email); return true; } }, () => {}, 'login');
+  const resend = get('resendVerification'), submit = get('authForm').handlers.submit;
+  assert.equal(resend.hidden, true); assert.equal(resend.disabled, true);
+  get('email').value = verified.email;
+  await resend.handlers.click(); assert.deepEqual(sent, []);
+  await submit(event); assert.equal(resend.hidden, false); assert.equal(resend.disabled, false);
+  await resend.handlers.click(); assert.deepEqual(sent, [verified.email]);
+  get('email').value = 'another@example.invalid'; get('email').handlers.input();
+  assert.equal(resend.hidden, true); assert.equal(resend.disabled, true);
+  await resend.handlers.click(); assert.deepEqual(sent, [verified.email]);
+  await submit(event); assert.equal(resend.hidden, false);
+  get('resetPassword').handlers.click(); assert.equal(resend.hidden, true);
+  get('resetPassword').handlers.click(); assert.equal(resend.hidden, true);
+  result = 'error'; await submit(event); assert.equal(resend.hidden, true);
+});
+
+test('an unverified response cannot reveal resend for an email edited during login', async () => {
+  const { get, document } = dom(); let finish;
+  setupAccountPage(document, { subscribe() {}, login: () => new Promise(resolve => { finish = resolve; }) }, () => {}, 'login');
+  get('email').value = verified.email;
+  const request = get('authForm').handlers.submit(event);
+  get('email').value = 'another@example.invalid'; get('email').handlers.input();
+  finish('unverified'); await request;
+  assert.equal(get('resendVerification').hidden, true);
+  assert.equal(get('resendVerification').disabled, true);
 });
 
 test('dashboard renders user email only as text and hides content on verification failure', async () => {
