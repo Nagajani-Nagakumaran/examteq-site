@@ -2,10 +2,29 @@
 
 ## Owner review required before publication
 
-The new public policy pages are working drafts, not a certification of compliance. Confirm the legal controller name and any required business address/registration details, lawful bases (especially children's information), actual retention rules, international transfers and safeguards, provider agreements, cookie/storage inventory and applicable consent or exceptions, and the children's code assessment. Update the privacy/cookie text to reflect those findings. Confirm actual tuition terms, prices, tutor vetting claims, cancellation/refund terms and the safeguarding lead, reporting arrangements and full child-protection policy. The public safeguarding page is a short contact and reporting summary, not a replacement for a centre safeguarding policy. Do not publish unverified claims. Review against ICO and DfE guidance:
+The owner has confirmed EXAMTEQ LTD (17137482), DBS-checked tutors, director or designated safeguarding lead responsibility, privately agreed tuition fees/cancellation/refunds, no advertising or analytics tracking, and the following retention schedule. These confirmations do not certify legal compliance.
+
+- Verify the current registered office address against Companies House and add the required public trading disclosures before publication. If the office is also a private teaching or residential location, resolve that safeguarding/privacy conflict before publishing it. Do not substitute a teaching address or omit a required company disclosure.
+- Review and document lawful bases, including a legitimate interests assessment for children's data, a children's code applicability assessment and any required DPIA. Confirm the actual safeguarding lead, reporting arrangements, full safeguarding policy and separate safeguarding record retention schedule. Check ICO registration/fee obligations.
+- Review actual provider contracts, regions, subprocessors and international transfer safeguards before publishing the privacy notice. Provider documentation: https://supabase.com/legal/customer-resources/data-processing-addendum ; https://www.netlify.com/privacy/ ; https://resend.com/legal/dpa/ ; https://www.cloudflare.com/cloudflare-customer-dpa/ . Public documents alone do not establish which terms apply to this account. Include the company mailbox and any external asset providers in the review.
+- Audit browser cookies and local storage on the live site, including practice preferences/personal bests, authentication and Turnstile; document the purpose, lifetime and applicable PECR exception or obtain consent before non-exempt storage. No advertising/analytics does not mean no storage. See https://ico.org.uk/for-organisations/direct-marketing-and-privacy-and-electronic-communications/guidance-on-the-use-of-storage-and-access-technologies/ .
+- Confirm actual tuition terms and consumer cancellation/refund information before taking payments or enrolments. The public safeguarding page is a short contact and reporting summary, not a replacement for a centre safeguarding policy.
+
+Review against ICO and DfE guidance:
 - https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/individual-rights/individual-rights/right-to-be-informed/
 - https://ico.org.uk/for-organisations/uk-gdpr-guidance-and-resources/childrens-information/children-and-the-uk-gdpr
 - https://www.gov.uk/government/publications/keeping-children-safe-in-out-of-school-settings-code-of-practice
+
+## Retention operations (owner-approved schedule)
+
+No automated deletion job is implemented. Assign an administrator to review records regularly (at least monthly), record closure/end dates and perform deletion when due:
+
+- Unsuccessful enquiries: delete after six months from closure, including relevant mailbox copies, Netlify submissions and service-provider copies where supported, unless a documented exception applies.
+- Member accounts: revoke approval when enrolment ends; delete the authentication account within 30 days unless a documented exception applies. Check related allocations and provider logs/backups; handle exceptions and residual copies under the applicable provider retention rules.
+- Financial/contract records: retain according to applicable legal requirements and documented dispute needs; safeguarding records follow the separate safeguarding retention policy.
+- Practice preferences and personal bests are local to the user's browser and remain until cleared.
+
+Document deletion actions, exceptions and provider retention limitations. Do not promise immediate deletion of copies that cannot be removed on demand.
 
 ## Release procedure
 
